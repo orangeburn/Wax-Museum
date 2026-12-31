@@ -2,7 +2,7 @@ import {t} from '../lib/i18n';
 import { ChangeEvent, FormEvent, useState, useEffect } from 'react';
 
 import { useNavigate } from 'react-router-dom';
-import type { StoryGameMode } from '@wax-museum/shared';
+import { minutesPerRound, type StoryGameMode } from '@wax-museum/shared';
 import {soloGame} from '../lib/solo';
 import {hasClientLlmApiKey} from '../lib/llm-settings';
 import { roomRequest } from '../lib/rooms';
@@ -40,6 +40,7 @@ const MODE_OPTIONS: Array<{ value: StoryGameMode; label: string; hint: string }>
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
   const [roundCount, setRoundCount] = useState(8);
+  const timed=!classic && !online && storyGameMode!=='versus';
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -87,7 +88,9 @@ const MODE_OPTIONS: Array<{ value: StoryGameMode; label: string; hint: string }>
               {option.label}
             </button>)}
           </div>
-          <small aria-live="polite">{MODE_OPTIONS.find(o=>o.value===storyGameMode)?.hint}</small>
+          <small aria-live="polite">{timed
+            ? storyGameMode==='puzzle'?t("在时限内查明真相。只有行动才会推进时间。"):t("撑到倒计时结束。只有行动才会推进时间。")
+            : MODE_OPTIONS.find(o=>o.value===storyGameMode)?.hint}</small>
             <div className="select-row">
               <label className="field-stack">
                 <span className="field-label">{t("角色数量")}</span>
@@ -101,14 +104,14 @@ const MODE_OPTIONS: Array<{ value: StoryGameMode; label: string; hint: string }>
                 </select>
               </label>
               <label className="field-stack">
-                <span className="field-label">{t("回合数")}</span>
+                <span className="field-label">{timed?t("故事时限"):t("回合数")}</span>
                 <select
                   className="field-select"
                   value={roundCount}
                   onChange={(event) => setRoundCount(Number(event.target.value))}
                   disabled={storyGameMode === 'versus'}
                 >
-                  {storyGameMode==='versus' ? <option value={roundCount}>{t("不限回合")}</option> : <>
+                  {timed ? [6,8,10,12,16].map(n=><option key={n} value={n}>{n*minutesPerRound} {t("分钟")}</option>) : storyGameMode==='versus' ? <option value={roundCount}>{t("不限回合")}</option> : <>
                   <option value={6}>{t("6 回合 · 短局")}</option>
                   <option value={8}>{t("8 回合 · 标准")}</option>
                   <option value={10}>{t("10 回合 · 长局")}</option>

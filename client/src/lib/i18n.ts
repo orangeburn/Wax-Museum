@@ -28,6 +28,20 @@ export function useLanguage() {
 }
 
 const messages:Record<string,[string,string]>={
+  "故事时限":["故事時限","Story time limit"],
+  "在时限内查明真相。只有行动才会推进时间。":["在時限內查明真相。只有行動才會推進時間。","Solve the mystery before time runs out. Only actions advance time."],
+  "撑到倒计时结束。只有行动才会推进时间。":["撐到倒計時結束。只有行動才會推進時間。","Survive until the countdown ends. Only actions advance time."],
+  "分钟":["分鐘","min"],
+  "人物":["人物","Cast"],
+  "轻微观察用 2 分钟。阅读和发言不耗时，每段 12 分钟可发言一次。":["輕微觀察用 2 分鐘。閱讀和發言不耗時，每段 12 分鐘可發言一次。","Quick observations take 2 minutes. Reading and speaking cost no time. Speak once per 12-minute interval."],
+  "每轮掷骰排序，每次行动后换人，直到所有人用完行动点。":["每輪擲骰排序，每次行動後換人，直到所有人用完行動點。","Roll for order each round. Alternate actions until everyone runs out of AP."],
+  "你打算怎么做？":["你打算怎麼做？","What will you do?"],
+  "现场变化中…":["現場變化中…","Others are reacting…"],
+  "通常耗时":["通常耗時","Typical cost"],
+  "暂停推演":["暫停推演","Pause"],
+  "继续推演":["繼續推演","Resume"],
+  "已暂停":["已暫停","Paused"],
+  "采取行动":["採取行動","Act"],
   "风雪山庄": ["風雪山莊", "Snowbound Lodge"],
   "暴雪封住了山庄唯一的出口。晚餐时，桌上多了一副餐具，主人却不见了。": ["暴雪封住了山莊唯一的出口。晚餐時，桌上多了一副餐具，主人卻不見了。", "A blizzard cuts off the only road out. At dinner the table is set for one extra guest, but the host has vanished."],
   "午夜列车": ["午夜列車", "Midnight Train"],

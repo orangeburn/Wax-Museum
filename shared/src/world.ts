@@ -1,10 +1,12 @@
 import { roundPoints, rollTwoDice, skillCheck } from './checks.js';
+import { minutesPerRound } from './room.js';
 import type { CheckReceipt } from './room.js';
 import type { RoomSetup, RoomView } from './room.js';
 import { type Locale, ask, type Model, type Script, type Ruling } from './model.js';
 
 type Actor = Script['cast'][number] & {out?: boolean; achieved?: string; hp?: number; san?: number; ap?: number; initiative?: number};
 interface Event {
+  elapsed?: number;
   round: number;
   actor: string;
   intent: string;
@@ -16,6 +18,7 @@ interface Event {
   ruling: Ruling;
 }
 export interface Room {
+  clock?: RoomView['clock'];
   locale?: Locale;
   id: string;
   revision: number;
@@ -53,12 +56,12 @@ export function view(room: Room, token: string): RoomView {
     stats:a.stats,trait:a.trait,initiative:a.initiative,ap:a.ap,
     id:a.id, name:a.name, identity:a.identity, out:!!a.out, human:room.seats.some(s=>s.id===a.id)
   }));
-  const result: RoomView = {danger:room.danger,id,revision,phase,round,current,mode,limit,ending,cast,
+  const result: RoomView = {clock:room.clock,danger:room.danger,id,revision,phase,round,current,mode,limit,ending,cast,
     title:world.title,opening:world.opening,objective:world.objective,host:room.host===token};
   if (actor && phase !== 'lobby') {
     const place = world.places.find(p=>p.id===actor.place)!;
     const memories = room.events.flatMap(e=>e.ruling.perceptions
-      .filter(p=>p.who===actor.id).map(p=>({round:e.round,text:p.text,guide:p.guide,
+      .filter(p=>p.who===actor.id).map(p=>({round:e.round,elapsed:e.elapsed,text:p.text,guide:p.guide,
         ...(e.actor===actor.id && !e.speech ? {intent:e.intent,check:e.check}: {})})));
     const label = (i: Script['items'][number])=>i.name+' · '+i.state;
     result.me = {
@@ -141,6 +144,12 @@ export function beginRound(room: Room, random = Math.random) {
     a.initiative = a.out ? 0 : rollTwoDice(random);
     a.ap = a.out ? 0 : roundPoints(a.stats,a.hp!,a.san!,room.danger);
   }
+  if (room.clock) {
+    const human=room.world.cast.find(a=>a.id===room.seats[0]!.id)!;
+    room.current=human.id;
+    room.clock.cost=minutesPerRound / human.ap!;
+    return;
+  }
   room.world.cast.sort((a,b)=>b.initiative!-a.initiative!);
   room.current=room.world.cast[0]?.id;
 }
@@ -157,7 +166,7 @@ function say(room: Room, speaker: Actor | undefined, line: string) {
   const text = room.locale==='en' ? speaker.name+' said, “'+line+'”' : room.locale==='zh-TW' ? speaker.name+' 說：「'+line+'」' : speaker.name+' 说：“'+line+'”';
   const perceptions = room.world.cast.filter(a=>!a.out && a.place===speaker.place)
     .map(a=>({who:a.id,text}));
-  room.events.push({round:room.round,actor:speaker.id,intent:line,speech:true,ruling:{
+  room.events.push({round:room.round,elapsed:elapsed(room),actor:speaker.id,intent:line,speech:true,ruling:{
     kind:'resolve',reason:'发言只证明说过这句话，内容未经证实',outcome:'success',
     perceptions,actors:[],items:[],scenes:[]
   }});
@@ -165,6 +174,7 @@ function say(room: Room, speaker: Actor | undefined, line: string) {
 }
 
 export function pass(room: Room, token: string, random = Math.random) {
+  if (room.clock) throw new Error('请描述你想做的事');
   const actor=room.world.cast.find(a=>a.id===room.current);
   if (room.phase!=='playing' || !actor || !room.seats.some(s=>s.token===token && s.id===actor.id))
     throw new Error('只能结束自己的行动');
@@ -176,21 +186,84 @@ function advance(room: Room, random: () => number, ruling?: Ruling) {
   const cast = room.world.cast;
   const alive = cast.filter(a=>!a.out);
   const current = alive.find(a=>a.id===room.current && (a.ap ?? 0)>0);
-  const next = current ?? cast.slice(cast.findIndex(a=>a.id===room.current)+1).find(a=>!a.out);
-  const done = room.limit && room.round>=room.limit && !next;
+  const index=cast.findIndex(a=>a.id===room.current);
+  const next = room.mode==='versus'
+    ? [...cast.slice(index+1),...cast.slice(0,index+1)].find(a=>!a.out && (a.ap ?? 0)>0)
+    : current ?? cast.slice(index+1).find(a=>!a.out);
+  const done = room.clock ? room.clock.remaining===0 : room.limit && room.round>=room.limit && !next;
   const phrase = (cn:string,tw:string,en:string)=>room.locale==='en'?en:room.locale==='zh-TW'?tw:cn;
   if (room.mode==='puzzle' && ruling?.conclusion) {
     room.ending = (ruling.conclusion.solved?phrase('解谜成功。','解謎成功。','Mystery solved. '):phrase('解谜失败。','解謎失敗。','Mystery unsolved. '))+ruling.conclusion.evidence;
-  } else if (!alive.length) room.ending=phrase('全员出局。','全員出局。','No survivors.');
+  } else if (room.clock && !alive.some(a=>a.id===room.seats[0]?.id)) room.ending=phrase('你已出局。','你已出局。','You are out.');
+  else if (!alive.length) room.ending=phrase('全员出局。','全員出局。','No survivors.');
   else if (room.mode==='versus' && alive.length===1) room.ending=alive[0]!.name+phrase(' 留到了最后。',' 留到了最後。',' is the last one standing.');
   else if (done) room.ending = room.mode==='survival' ? phrase('幸存者：','倖存者：','Survivors: ')+alive.map(a=>a.name).join(room.locale==='en'?', ':'、') : phrase('时间耗尽，未能破局。','時間耗盡，未能破局。','Time ran out. The mystery remains unsolved.');
   if (room.ending) {
     room.phase='ended';
     room.current=undefined;
+  } else if (room.clock) {
+    if (alive.length>1) {
+      room.clock.responding=true;
+      room.current=undefined;
+    } else resumeStory(room,random);
   } else {
     if (next) room.current=next.id;
     else { room.round++; beginRound(room, random); }
   }
+}
+
+function elapsed(room:Room) {
+  return room.clock ? room.limit!*minutesPerRound-room.clock.remaining : undefined;
+}
+
+function resumeStory(room:Room, random:()=>number) {
+  const clock=room.clock!;
+  clock.responding=false;
+  room.current=room.seats[0]!.id;
+  if (elapsed(room)!>=room.round*minutesPerRound) {
+    room.round++;
+    beginRound(room,random);
+  }
+}
+
+// A saved response phase can be retried independently of the player's roll.
+export async function respond(room:Room, model:Model, random=Math.random) {
+  if (!room.clock?.responding || room.phase!=='playing') throw new Error('当前无需回应');
+  const {world,clock}=room;
+  const participants=world.cast.filter(a=>!a.out && a.id!==room.seats[0]!.id);
+  const roles=participants.map(a=>{
+    const me=view({...room,seats:[{id:a.id,token:'actor'}]},'actor').me!;
+    const previous=room.events.slice().reverse().find(e=>e.actor===a.id && e.privateNotes)?.privateNotes;
+    return {id:a.id,name:a.name,identity:a.identity,placeId:a.place,previous,
+      observation:{...me,memories:me.memories.slice(-8)},
+      items:world.items.filter(i=>i.at===a.id || (i.at===a.place && !i.hidden))};
+  });
+  const {responses}=await ask(model,'reactions',{roles,remaining:clock.remaining,
+    places:world.places.map(({id,name})=>({id,name})),objective:world.objective,laws:world.laws});
+  const acted=new Set<string>();
+  for (const r of responses) {
+    const a=participants.find(p=>p.id===r.actor);
+    if (!a || acted.has(a.id) || [r.move,r.take,r.drop,r.scene].filter(Boolean).length>1)
+      throw new Error('角色回应无效');
+    acted.add(a.id);
+    const item=world.items.find(i=>i.id===(r.take ?? r.drop));
+    if ((r.take && (!item || item.hidden || item.at!==a.place)) || (r.drop && item?.at!==a.id))
+      throw new Error('无效的物件转移');
+    const perceptions=[{who:a.id,text:r.memory}];
+    for (const witness of world.cast) {
+      if (witness.out || witness===a) continue;
+      if (witness.place===a.place && r.visible) perceptions.push({who:witness.id,text:r.visible});
+      else if (r.move && witness.place===r.move) perceptions.push({who:witness.id,
+        text:a.name+(room.locale==='en'?' arrived.':room.locale==='zh-TW'?' 來到了這裡。':' 来到了这里。')});
+    }
+    const ruling:Ruling={kind:'resolve',reason:r.memory,outcome:'success',perceptions,
+      actors:r.move?[{id:a.id,place:r.move}]:[],scenes:r.scene?[{id:a.place,scene:r.scene}]:[],
+      items:item?[{...item,at:r.take?a.id:a.place,hidden:false}]:[]};
+    apply(world,a,ruling);
+    room.events.push({round:room.round,elapsed:elapsed(room),actor:a.id,intent:r.memory,
+      privateNotes:{plan:r.plan,beliefs:r.beliefs},ruling});
+  }
+  resumeStory(room,random);
 }
 
 // The caller owns a private working copy until the complete turn passes validation.
@@ -222,7 +295,7 @@ export async function play(room: Room, token: string, intent: string, model: Mod
   }
   let check: CheckReceipt | undefined;
   const {world,round,mode,limit} = room;
-  const context = {world,round,mode,limit,actor:actor.id,intent,danger:room.danger ?? 0,
+  const context = {world,round,mode,limit,clock:room.clock,actor:actor.id,intent,danger:room.danger ?? 0,
     history:room.events.slice(-12).map(({privateNotes:_,...event})=>event),
     memory:room.events.flatMap(e=>e.ruling.perceptions.filter(p=>p.who===actor.id).map(p=>p.text)).slice(-32)};
   let ruling = await ask(model,'director',{...context,canExpand:true});
@@ -259,7 +332,12 @@ export async function play(room: Room, token: string, intent: string, model: Mod
   }
   apply(world,actor,ruling,check);
   room.danger=Math.min(9,Math.max(0,(room.danger ?? 0)+(ruling.dangerDelta ?? 0)));
-  actor.ap=endTurn ? 0 : Math.max(0,(actor.ap ?? 1)-1);
-  room.events.push({round,actor:actor.id,intent,privateNotes,check,expansion,ruling});
+  if (room.clock) {
+    const quick=ruling.quick && !check && !ruling.items.length && !ruling.actors.length && !ruling.scenes.length && !ruling.dangerDelta;
+    const cost=quick ? 2 : room.clock.cost;
+    room.clock.remaining=Math.max(0,room.clock.remaining-cost);
+    actor.ap=actor.out ? 0 : Math.max(0,Math.ceil((round*minutesPerRound-elapsed(room)!)/room.clock.cost));
+  } else actor.ap=endTurn ? 0 : Math.max(0,(actor.ap ?? 1)-1);
+  room.events.push({round,elapsed:elapsed(room),actor:actor.id,intent,privateNotes,check,expansion,ruling});
   advance(room,random,ruling);
 }

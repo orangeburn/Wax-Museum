@@ -1,5 +1,7 @@
 import type { StoryGameMode, Stats, SkillKey, ResolutionTier } from './types.js';
 
+export const minutesPerRound = 12;
+
 export interface CheckReceipt {
   skill: SkillKey;
   difficulty: number;
@@ -26,6 +28,7 @@ export interface RoomView {
   objective: string;
   mode: StoryGameMode;
   round: number;
+  clock?: {remaining:number; cost:number; responding:boolean};
   limit?: number;
   host: boolean;
   mySeat?: string;
@@ -48,7 +51,7 @@ export interface RoomView {
     inventory: string[];
     objects: string[];
     guide?: string;
-    memories: Array<{round: number; text: string; intent?: string; check?: CheckReceipt}>;
+    memories: Array<{round: number; text: string; intent?: string; check?: CheckReceipt; elapsed?:number}>;
   };
   ending?: string;
 }

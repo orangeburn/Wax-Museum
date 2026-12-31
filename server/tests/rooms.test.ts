@@ -4,6 +4,7 @@ import path from 'node:path';
 import request from 'supertest';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
+import {beginRound,play,respond,view,type Room} from '@wax-museum/shared/game';
 
 let saveDir:string;
 beforeEach(async()=>{saveDir=await mkdtemp(path.join(os.tmpdir(),'wax-test-'));});
@@ -22,6 +23,44 @@ const ruling = {
   perceptions:[{who:'one',text:'你收起钢笔'},{who:'two',text:'北风刮起'}]
 };
 const expand = {kind:'expand',cause:'unknown_context',need:'外部站台'};
+
+function pacedRoom(mode:Room['mode']):Room {
+  const room:Room={id:'test',host:'local',revision:1,seats:[{id:'one',token:'local'}],
+    phase:'playing',mode,limit:mode==='versus'?undefined:1,round:1,events:[],
+    clock:mode==='versus'?undefined:{remaining:12,cost:0,responding:false},
+    world:structuredClone(script) as Room['world']};
+  beginRound(room,()=>0.5);
+  return room;
+}
+
+it('groups independent reactions, keeps distant events private and settles the deadline',async()=>{
+  const room=pacedRoom('survival');
+  room.world.places.push({id:'tower',name:'塔',scene:'雪'});
+  room.world.cast[1]!.place='tower';
+  const model=vi.fn().mockResolvedValueOnce({...ruling,items:[],quick:true,perceptions:ruling.perceptions.slice(0,1)})
+    .mockResolvedValueOnce({responses:[{actor:'two',scene:'黑暗',memory:'停电',plan:'躲藏',beliefs:'危险',visible:'灯灭了'}]});
+  await play(room,'local','看',model);
+  expect(room.clock?.remaining).toBe(10);
+  await respond(room,model);
+  expect(room.world.places[1]?.scene).toBe('黑暗');
+  expect(view(room,'local').me?.memories).toHaveLength(1);
+  expect(room.current).toBe('one');
+  expect(model).toHaveBeenCalledTimes(2);
+  room.clock!.remaining=1;
+  await play(room,'local','等',async()=>({...ruling,perceptions:ruling.perceptions.slice(0,1)}));
+  expect(room.phase).toBe('ended');
+  expect(room.clock?.remaining).toBe(0);
+});
+
+it('rotates after each versus action even when both actors have AP left',async()=>{
+  const room=pacedRoom('versus');
+  room.seats.push({id:'two',token:'guest'});
+  await play(room,'local','观察',async()=>({...ruling,items:[]}));
+  expect(room.current).toBe('two');
+  await play(room,'guest','观察',async()=>({...ruling,items:[]}));
+  expect(room.current).toBe('one');
+  expect(room.world.cast.map(a=>a.ap)).toEqual([2,2]);
+});
 const addition = {facts:[],items:[],cast:[],places:[{id:'platform',name:'站台',scene:'雪'}],tensions:[]};
 
 async function lobby(roundCount=1) {

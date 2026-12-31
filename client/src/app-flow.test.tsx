@@ -34,7 +34,9 @@ describe('app flow', () => {
       const request=JSON.parse(String(init.body));
       expect(request.model).toBe('test-model');
       expect(request.messages[0].content).toContain('English');
-      return Response.json({choices:[{message:{content:JSON.stringify(api.mock.calls.length===1?world:ruling)}}]});
+      const response=api.mock.calls.length===1?world:api.mock.calls.length===2?ruling:
+        {responses:[{actor:'two',memory:'Cold',plan:'Hide',beliefs:'Dark',visible:'A door opens.'}]};
+      return Response.json({choices:[{message:{content:JSON.stringify(response)}}]});
     });
     vi.stubGlobal('fetch',api);
     const random=vi.spyOn(Math,'random').mockReturnValue(0.5);
@@ -46,6 +48,18 @@ describe('app flow', () => {
       expect((await soloGame(id)).me?.memories.at(-1)?.text).toBe('You see snow.');
       expect(localStorage.getItem(soloPrefix+id)).not.toContain('test-token');
       expect(api).toHaveBeenCalledTimes(2);
+      expect((await soloGame(id)).clock).toMatchObject({remaining:68,responding:true});
+      render(<MemoryRouter initialEntries={['/play/'+id]}><AppRoutes /></MemoryRouter>);
+      await userEvent.click(await screen.findByRole('button',{name:'Pause'}));
+      await userEvent.type(screen.getByRole('textbox'),'Who is there?');
+      await userEvent.click(screen.getByRole('button',{name:'Speak to those present'}));
+      expect(await screen.findByText(/one said/)).toBeVisible();
+      await userEvent.click(screen.getByRole('button',{name:'Resume'}));
+      expect(await screen.findByText('A door opens.',{}, {timeout:4000})).toBeVisible();
+      expect(screen.getByText('You see snow.')).toBeVisible();
+      expect(screen.queryByText('Hide')).toBeNull();
+      expect(await soloGame(id)).toMatchObject({current:'one',clock:{remaining:68,responding:false}});
+      expect(api).toHaveBeenCalledTimes(3);
     } finally {random.mockRestore();}
   });
 

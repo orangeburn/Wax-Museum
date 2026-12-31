@@ -1,5 +1,5 @@
 import {t} from '../lib/i18n';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
 import type { RoomView } from '@wax-museum/shared';
@@ -45,6 +45,9 @@ function Room({id}:{id:string}) {
   const [privateOpen,setPrivateOpen]=useState(false);
   const [panel,setPanel]=useState<'actor'|'scene'>();
   const [talk,setTalk]=useState(false);
+  const [paused,setPaused]=useState(false);
+  const pending=useRef<AbortController | undefined>(undefined);
+  useEffect(()=>()=>pending.current?.abort(),[]);
   function accept(next:RoomView) {
     setRoom(old=>old && old.revision>next.revision?old:next);
   }
@@ -63,17 +66,20 @@ function Room({id}:{id:string}) {
     return ()=>{stopped=true;clearTimeout(timer);};
   },[id,room?.phase]);
 
-  async function send(type:string,seat?:string) {
+  async function send(type:string,seat?:string,controller?:AbortController) {
     if (!room || busy) return;
     setBusy(true);
     setError('');
     try {
-      const next=await roomRequest(id,{type,revision:room.revision,id:seat,endTurn,intent:type==='say'?line:type==='turn' && active?.human?intent:''});
+      const signal=controller && solo ? AbortSignal.any([controller.signal,AbortSignal.timeout(180000)]) : undefined;
+      const next=await roomRequest(id,{type,revision:room.revision,id:seat,endTurn,signal,intent:type==='say'?line:type==='turn' && active?.human?intent:''});
       accept(next);
       if (type==='say') {setLine('');setTalk(false);}
       if ((type==='turn' && active?.human) || type==='pass') { setIntent(''); setEndTurn(false); }
-    } catch (e) {setError((e as Error).message);}
-    finally {setBusy(false);}
+    } catch (e) {
+      if (!controller?.signal.aborted) setError((e as Error).message);
+      if (controller || waiting) setPaused(true);
+    } finally {pending.current=undefined;setBusy(false);}
   }
   const active=room?.cast.find(a=>a.id===room.current);
   const me=room?.me;
@@ -83,12 +89,27 @@ function Room({id}:{id:string}) {
   const solo=id.startsWith('solo-');
   const local=['localhost','127.0.0.1','[::1]'].includes(location.hostname);
 
-  const speaking=me?.canSpeak && (talk || !mine);
+  const clock=room?.clock;
+  const waiting=room?.phase==='playing' && (clock?.responding || active?.human===false);
+  const automatic=waiting && room?.host && !self?.out;
+  useEffect(()=>{
+    if (!automatic || paused || busy || error || offline) return;
+    const timer=window.setTimeout(()=>{
+      const controller=new AbortController();
+      pending.current=controller;
+      void send(clock?.responding?'respond':'turn',undefined,controller);
+    },clock ? 650 : 1100);
+    return ()=>clearTimeout(timer);
+  },[automatic,paused,busy,error,offline,room?.revision]);
+  const speaking=me?.canSpeak && (talk || (!mine && (!automatic || paused)));
   const latest=me?.memories.at(-1);
+  const memories=me?.memories ?? [];
+  let first=Math.max(0,memories.length-1);
+  if (solo) while (first>0 && !memories[first]?.intent && memories[first]?.round===memories[first-1]?.round) first--;
   return <main className={'museum '+(lobby?'lobby':'play')}>
     <header className="mast">
       <Link to="/" className="back">{t("← 蜡像馆")}</Link>
-      {room && <span className="caption">{lobby?t("入场选角"):room.ending?t("终局"):t("回合")+' '+room.round+(room.limit?' / '+room.limit:'')}　·　{({puzzle:t("解谜"),survival:t("生存"),versus:t("对抗")})[room.mode]}</span>}
+      {room && <span className="caption">{lobby?t("入场选角"):room.ending?t("终局"):clock?t("剩余")+' '+clock.remaining+' '+t("分钟"):t("回合")+' '+room.round+(room.limit?' / '+room.limit:'')}　·　{({puzzle:t("解谜"),survival:t("生存"),versus:t("对抗")})[room.mode]}</span>}
     </header>
     {offline && <p role="alert">{offline}</p>}
     {!room && !offline && <p>{t("正在读取故事…")}</p>}
@@ -130,10 +151,10 @@ function Room({id}:{id:string}) {
             <button className="secret" aria-expanded={privateOpen} onClick={()=>setPrivateOpen(!privateOpen)}>{privateOpen?t("收起秘密"):t("查看我的秘密与目标")}</button>
             {privateOpen && <><p>{me.secret}</p><strong>{me.agenda}</strong><p>{me.achieved?t("已达成 ·")+' '+me.achieved:room.ending?t("未达成"):t("进行中")}</p></>}
             <div className="caption divider">{t("随身物品")}</div>{me.inventory.join('、') || t("无")}
-            <div className="caption divider">{t("行动顺序")}</div>
+            <div className="caption divider">{clock?t("人物"):t("行动顺序")}</div>
             {room.cast.map(a=><div key={a.id} className={a===active?'current':''}>
               {a===active?'▸ ':''}{a.name} · {a.out?t("已出局"):a===self?t("你"):a.human?t("玩家"):'AI'}
-              {!a.out && a.ap!==undefined && <small>{t("先攻")} {a.initiative ?? t("末位")}　{t("行动点")} {a.ap}</small>}
+              {!clock && !a.out && a.ap!==undefined && <small>{t("先攻")} {a.initiative ?? t("末位")}　{t("行动点")} {a.ap}</small>}
             </div>)}
           </aside>
           <aside className={'scene '+(panel==='scene'?'shown':'')}>
@@ -143,7 +164,7 @@ function Room({id}:{id:string}) {
             <div className="caption divider">{t("在场人物")}</div>{me.nearby.join('、') || t("独处")}
             <div className="caption divider">{t("可见物件")}</div>{me.objects.join('、') || t("暂无")}
             <details className="divider"><summary>{t("查看检定规则")}</summary>
-              <p>{t("每轮掷两枚六面骰决定先后。每次行动消耗 1 点，可提前交棒。查看已有信息免费。")}</p>
+              <p>{clock?t("轻微观察用 2 分钟。阅读和发言不耗时，每段 12 分钟可发言一次。"):room.mode==='versus'?t("每轮掷骰排序，每次行动后换人，直到所有人用完行动点。"):t("每轮掷两枚六面骰决定先后。每次行动消耗 1 点，可提前交棒。查看已有信息免费。")}</p>
               <p>{t("有风险时，属性 × 15 加上 0 至 99 的骰值，专长适用加 10，每级危险减 5。达到难度即成功，差 1 到 15 点需付代价，差更多则失败。")}</p>
             </details>
 
@@ -151,21 +172,25 @@ function Room({id}:{id:string}) {
           <section className="paper chronicle">
             <div className="caption">{t("现场见闻　/")}　{me.place}</div>
             <div className="story" aria-live="polite">
-              {latest ? <Memory key={me.memories.length} entry={latest}/> : <p>{room.opening}</p>}
+              {latest ? memories.slice(first).map((entry,i)=><Memory key={first+i} entry={entry}/>) : <p>{room.opening}</p>}
               {room.ending && <strong>{room.ending}</strong>}
             </div>
             {me.guide && !room.ending && <small>{me.guide}</small>}
             {latest && <details><summary>{t("开场与之前的见闻")}</summary>
               <p>{room.opening}</p>
-              {me.memories.slice(0,-1).map((entry,i)=><div key={i}>{t("回合")} {entry.round}<Memory entry={entry}/></div>)}
+              {memories.slice(0,first).map((entry,i)=><div key={i}>{clock?'+'+entry.elapsed+' '+t("分钟"):t("回合")+' '+entry.round}<Memory entry={entry}/></div>)}
             </details>}
             <div className="turn divider">
-              <h2>{room.ending?t("结局"):mine?t("轮到你行动"):t("当前行动者 ·")+' '+active?.name}</h2>
-              {mine && self?.ap!==undefined && <strong>{t("剩余")} {self.ap} {t("行动点")}</strong>}
+              <h2>{room.ending?t("结局"):clock?(mine?t("你打算怎么做？"):paused?t("已暂停"):t("现场变化中…")):mine?t("轮到你行动"):t("当前行动者 ·")+' '+active?.name}</h2>
+              {mine && (clock?<strong>{t("通常耗时")} {Math.min(clock.remaining,clock.cost)} {t("分钟")}</strong>:self?.ap!==undefined && <strong>{t("剩余")} {self.ap} {t("行动点")}</strong>)}
             </div>
-            {active && <>
+            {automatic && <button className="line" disabled={busy && !solo} onClick={()=>{
+              if (!paused && solo) pending.current?.abort();
+              setError('');setPaused(!paused);
+            }}>{paused?t("继续推演"):t("暂停推演")}</button>}
+            {(active || clock?.responding) && <>
               {mine && me.canSpeak && <div className="channels">
-                <button aria-pressed={!speaking} onClick={()=>setTalk(false)}>{t("行动 · 1 点")}</button>
+                <button aria-pressed={!speaking} onClick={()=>setTalk(false)}>{clock?t("采取行动"):t("行动 · 1 点")}</button>
                 <button aria-pressed={!!speaking} onClick={()=>setTalk(true)}>{t("现场发言 · 免费一次")}</button>
               </div>}
               {speaking && <>
@@ -175,10 +200,10 @@ function Room({id}:{id:string}) {
               </>}
               {mine && !speaking && <>
                 <textarea aria-label={t("自然语言行动")} placeholder={t("写下你想做的事，或想隐瞒的意图…")} rows={3} maxLength={1600} disabled={busy} value={intent} onChange={e=>setIntent(e.target.value)}/>
-                {(self?.ap ?? 0)>1 && <label><input type="checkbox" checked={endTurn} disabled={busy} onChange={e=>setEndTurn(e.target.checked)}/> {t("行动后交棒")}</label>}
+                {!clock && room.mode!=='versus' && (self?.ap ?? 0)>1 && <label><input type="checkbox" checked={endTurn} disabled={busy} onChange={e=>setEndTurn(e.target.checked)}/> {t("行动后交棒")}</label>}
               </>}
-              {((mine && !speaking) || !active.human) && <footer>
-                {mine && <button className="line" disabled={busy} onClick={()=>send('pass')}>{t("结束回合")}</button>}
+              {((mine && !speaking) || (active && !active.human && !automatic)) && <footer>
+                {mine && !clock && <button className="line" disabled={busy} onClick={()=>send('pass')}>{t("结束回合")}</button>}
                 <button className="gold" disabled={busy || (mine && !intent.trim())} onClick={()=>send('turn')}>
                   {busy?t("正在推演…"):mine?t("执行行动"):t("推进 AI 回合")}
                 </button>

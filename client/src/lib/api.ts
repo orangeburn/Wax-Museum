@@ -364,13 +364,13 @@ function readJson<T>(key: string, fallback: T): T {
   }
 }
 
-export async function requestLlmObject<T>(systemPrompt: string, payload: unknown, locale=language()): Promise<T> {
+export async function requestLlmObject<T>(systemPrompt: string, payload: unknown, locale=language(),signal?:AbortSignal): Promise<T> {
   const settings = readLlmSettings();
   if (!settings.apiKey) {
     throw new ApiResponseError(t('请先在右上角填写 API Key。'));
   }
 
-  return parseJsonContent(await requestCompletion(settings,systemPrompt,payload,locale)) as T;
+  return parseJsonContent(await requestCompletion(settings,systemPrompt,payload,locale,signal)) as T;
 }
 
 export async function requestCompletion(settings:ReturnType<typeof readLlmSettings>,systemPrompt:string,payload:unknown,locale=language(),signal?:AbortSignal) {
