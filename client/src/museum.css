@@ -1,0 +1,169 @@
+/* Shared type, surfaces and controls */
+.museum {
+  --gold: #e1bd82;
+  --ink: #f2e9d9;
+  --quiet: #c2b7a7;
+  --rule: #dab78145;
+  --book: "Noto Serif SC", "Songti SC", SimSun, serif;
+  color: var(--ink);
+  font: 16px/1.75 "Microsoft YaHei", "PingFang SC", sans-serif;
+  overflow-wrap: anywhere;
+  min-height: 100svh;
+  padding: 32px max(5vw, 20px);
+  background: #0f0c0ac4;
+}
+.museum :is(h1,h2,b) {font-family:var(--book);font-weight:700}
+.museum h1 {font-size:clamp(32px,4vw,46px);line-height:1.35;margin:8px 0 22px}
+.museum h2 {font-size:22px;margin:8px 0}
+.museum :is(small,.subtle) {display:block;color:var(--quiet);font-size:14px}
+.museum :is(.caption,.back,.secret,summary,.current,strong) {color:var(--gold)}
+.museum .caption {font-size:13px;letter-spacing:.15em;font-weight:600}
+.museum [role=alert] {color:#ffb7a3;margin-top:14px}
+.museum :is(button,summary,.back) {cursor:pointer;transition:color .2s,background .2s,border-color .2s}
+.museum :disabled {cursor:default}
+.museum :focus-visible {outline:2px solid var(--gold);outline-offset:3px}
+.museum :is(.line,.gold) {padding:10px 24px;min-height:46px;border-radius:4px;font-weight:600}
+.museum .line {border:1px solid var(--rule)}
+.museum .gold {color:#24180d;background:#dfb97d;border:1px solid #efcf9d}
+.museum .gold:hover:enabled {background:#f4d49e}
+.museum :is(.line,.gold):disabled {opacity:.56}
+.museum :is(.line,.back,summary,.secret):hover {color:#ffe4b3;border-color:var(--gold)}
+.museum .paper {
+  background:linear-gradient(125deg,#211c17fa,#141211fa);
+  border:1px solid var(--rule);
+  padding:clamp(24px,3vw,46px);
+  border-radius:5px;
+  box-shadow:0 18px 65px #08060555;
+}
+.museum :is(textarea,select) {
+  display:block;width:100%;padding:12px 15px;margin:8px 0;
+  background:#100f0e;color:var(--ink);border:1px solid var(--rule);
+  border-radius:4px;font:inherit;resize:vertical;
+}
+.museum textarea::placeholder {color:#a49889}
+.museum footer,.mast,.turn {display:flex;align-items:center;justify-content:space-between;gap:16px}
+.museum footer {margin-top:20px}
+.museum footer button {flex-shrink:0}
+
+/* Main menu */
+.entrance {
+  display:flex;align-items:center;gap:10vw;padding:9vh 10vw;
+  background:linear-gradient(90deg,#0a0807f5 0%,#100b08bf 28%,transparent 68%),
+    linear-gradient(0deg,#080706a6,transparent 45%),url('/background.png') center/cover fixed;
+}
+.frontispiece {width:min(100%,410px);text-shadow:0 2px 12px #100b07}
+.imprint,.engraving {display:flex;align-items:center;color:var(--gold);gap:16px;letter-spacing:.45em;font:14px var(--book)}
+.entrance h1 {font-size:clamp(64px,8vw,108px);letter-spacing:.1em;margin:20px 0 8px;line-height:1.2}
+.engraving {font:15px Georgia,serif;letter-spacing:.5em;width:90%}
+.engraving::after,.engraving::before {content:"";height:1px;flex:1;background:#dfb97d99}
+.frontispiece p {margin-top:28px;letter-spacing:.07em;font-family:var(--book)}
+.entrance nav {display:grid;width:min(280px,100%);margin:54px 0 24px}
+.entrance nav :is(button,a) {
+  display:flex;justify-content:space-between;align-items:center;
+  padding:13px 22px;font:600 18px/1.5 var(--book);letter-spacing:.18em;
+  border-bottom:1px solid var(--rule);text-shadow:none;
+}
+.entrance nav :is(button,a):not(.gold):hover,#archive button:hover {background:#dfb97d20;color:var(--gold)}
+.entrance nav span {font:22px Georgia}
+#archive {width:min(440px,100%);max-height:70vh;overflow:auto}
+#archive button {display:block;padding:16px 4px;width:100%;border-top:1px solid var(--rule);text-align:left}
+#archive small {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* Story and casting */
+.setup {max-width:none;padding-inline:max(20px,(100% - 780px)/2);background:#110e0c75}
+.setup form,.lobby .paper {margin-top:22px}
+.setup fieldset {min-width:0}
+.setup label,.setup .field-label {color:var(--ink);font-size:15px}
+.setup .select-row,.choices,.dossiers {display:grid;gap:12px}
+.setup .select-row {grid-template-columns:1fr 1fr;margin-top:20px}
+.setup .field-stack {gap:0;min-width:0}
+.setup select {padding:8px 12px}
+.setup select:disabled {color:var(--quiet)}
+.seeds {display:flex;gap:16px;flex-wrap:wrap}
+.seeds button {color:var(--gold);font-size:14px;padding:6px 0;border-bottom:1px solid var(--rule)}
+.seeds button:hover {border-color:var(--gold)}
+.choices {grid-template-columns:repeat(3,1fr);margin:24px 0 8px}
+.choices button,.dossiers button,.pocket button {border:1px solid var(--rule);padding:12px;border-radius:4px}
+.museum :is(.choices,.dossiers,.pocket) button:is([aria-pressed=true],[aria-expanded=true],:enabled:hover) {border-color:var(--gold);color:var(--gold);background:#c8974720}
+.choices [aria-pressed=true]::before {content:"◆";margin-right:8px;font-size:12px}
+.setup footer {border-top:1px solid var(--rule);padding-top:20px}
+.setup footer small {max-width:440px}
+.lobby {padding-inline:max(20px,(100% - 1040px)/2)}
+.lobby h1 {margin-top:36px}
+.objective {color:var(--gold);margin:12px 0 24px}
+.dossiers {grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));margin:26px 0}
+.dossiers button {text-align:left;display:flex;flex-direction:column;padding:22px;gap:8px}
+.dossiers button:disabled[aria-pressed=false] {opacity:.6}
+.dossiers b {font-size:26px}
+.dossiers small {width:100%;border-top:1px solid var(--rule);padding-top:10px;margin-top:auto}
+
+/* In play */
+.play {padding-inline:max(3vw,(100% - 1440px)/2);background:#0e0d0bed}
+.play h1 {font-size:32px;margin:18px 0 0}
+.play .mast {padding-bottom:14px;border-bottom:1px solid var(--rule)}
+.desk {display:grid;grid-template-columns:minmax(212px,1fr) minmax(420px,2.6fr) minmax(212px,1fr);gap:2.3vw;align-items:start}
+.desk aside {padding:16px 0;font-size:15px}
+.desk aside p {margin-bottom:10px}
+.desk aside small {margin:3px 0 10px}
+.scene {grid-column:3}
+.chronicle {grid-column:2;grid-row:1;min-width:0}
+.divider {border-top:1px solid var(--rule);padding-top:18px;margin:22px 0 12px}
+.gauge {display:flex;gap:12px;align-items:center;margin:12px 0;font-size:14px;font-variant-numeric:tabular-nums}
+.gauge span {flex:1;display:flex;gap:4px}
+.gauge i {flex:1;height:6px;background:#403832}
+.hp .filled {background:#ca6957}
+.san .filled {background:#89afcc}
+.risk .filled {background:var(--gold)}
+.secret,.chronicle summary {padding:9px 0;font-size:14px}
+.story {font:19px/2 var(--book);margin:20px 0;white-space:pre-wrap}
+.room-memory {margin:12px 0}
+.room-memory summary {font:15px/1.6 sans-serif}
+.success summary {color:#adcb9e}
+.fail summary {color:#f29783}
+.turn strong {font-size:14px}
+.channels {display:flex;gap:20px;margin-bottom:12px}
+.channels button {font-size:14px;color:var(--quiet);padding:8px 0;border-bottom:2px solid transparent}
+.channels [aria-pressed=true] {border-color:var(--gold);color:var(--gold)}
+.chronicle label {font-size:14px;color:var(--quiet)}
+.chronicle input {accent-color:var(--gold)}
+.chronicle .gold {margin-left:auto}
+.pocket {display:none}
+@media (max-width:1000px) {
+  .entrance {flex-direction:column;justify-content:center;align-items:start}
+  .desk {display:flex;flex-direction:column;gap:12px}
+  .desk>* {width:100%}
+  .desk aside {display:none}
+  .desk aside.shown {display:block;padding:18px;background:#1c1916}
+  .pocket {display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+  .pocket button {font-size:14px;padding:9px}
+}
+@media (max-width:640px) {
+  .museum {padding:20px 16px 36px}
+  .museum .paper {padding:20px 16px}
+  .entrance {padding:10vh 8vw;background:linear-gradient(90deg,#0a0706eb,#100b0859),url('/background.png') center/cover}
+  .entrance h1 {font-size:20vw}
+  .engraving {font-size:12px}
+  .frontispiece p {font-size:15px;letter-spacing:0}
+  .entrance nav {margin-top:40px}
+  .setup footer {align-items:stretch;flex-direction:column}
+  .setup .select-row {gap:8px}
+  .setup select {padding:9px 4px;font-size:14px}
+  .seeds {gap:12px}
+  .choices {gap:6px}
+  .choices button {padding:10px 4px}
+  .museum footer {gap:8px;flex-wrap:wrap}
+  .museum :is(.gold,.line) {padding:10px 16px}
+  .play h1 {font-size:26px}
+  .play .objective {font-size:14px;margin:8px 0 16px}
+  .play h2 {font-size:18px}
+  .story {font-size:17px;line-height:1.85;margin:12px 0}
+  .lobby h1 {margin:16px 0 8px}
+  .lobby .objective {margin-bottom:14px}
+  .dossiers {margin:14px 0;gap:8px}
+  .dossiers button {padding:10px 14px;gap:2px;font-size:14px}
+  .dossiers .caption {align-self:end;letter-spacing:.06em}
+  .dossiers b {font-size:20px;margin-top:-27px;max-width:48%}
+  .dossiers small {padding-top:4px;font-size:13px}
+  .dossiers br {display:none}
+  .lobby footer {position:sticky;bottom:0;background:#181511;padding-block:10px}
+}

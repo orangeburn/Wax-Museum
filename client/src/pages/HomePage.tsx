@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, Card, CardContent, CardHeader, Chip, Skeleton } from '@heroui/react';
+
 import { useNavigate } from 'react-router-dom';
 import { listSaves } from '../lib/api';
 import { savedRooms } from '../lib/rooms';
@@ -21,63 +21,40 @@ export function HomePage() {
       .finally(() => setLoading(false));
   }, []);
 
+  const hasGames = rooms.length + saves.length > 0;
   return (
-    <main className="shell shell-home">
-      <section className="hero-panel">
-        <div className="hero-copy">
-          <p className="eyebrow">叙事沙盒</p>
-          <h1>蜡像馆</h1>
-          <p className="hero-subtitle">这里的每个人都有秘密，每一步都有代价。写下世界设定，邀请朋友选角，空位由 AI 接手。</p>
-          <div className="hero-actions">
-            <Button size="lg" variant="primary" onClick={() => navigate('/create')}>
-              开始新局
-            </Button>
-            <Button variant="outline" onClick={() => navigate('/classic')}>旧版单机</Button>
-          </div>
+    <main className="museum entrance">
+      <section className="frontispiece">
+        <div className="imprint">
+          <svg width="42" height="48" viewBox="0 0 48 56" fill="none" stroke="currentColor" aria-hidden="true">
+            <path d="M24 1 45 28 24 55 3 28Z M1 28h9m28 0h9M16 39h16M19 37V23h10v14M19 26q4-3 5 2t5-1M24 23v-4"/>
+            <path fill="currentColor" d="M24 19c-8-3 1-8 0-12 3 4 6 10 0 12Z"/>
+          </svg>
+          叙事沙盒
         </div>
+        <h1>蜡像馆</h1>
+        <div className="engraving">WAX MUSEUM</div>
+        <p>这里的每个人都有秘密，每一步都有代价。</p>
+        <nav aria-label="主菜单">
+          <button className="gold" onClick={() => navigate('/create')}>开始新局<span aria-hidden="true">→</span></button>
+          {hasGames && <a href="#archive">继续旧局<span aria-hidden="true">↓</span></a>}
+          <button onClick={() => navigate('/classic')}>旧版单机<span aria-hidden="true">↗</span></button>
+        </nav>
+        <small>独自探索，或邀请朋友一起扮演角色。空位由 AI 接手。</small>
+        {loading && <p role="status">正在查找存档…</p>}
+        {error && <p role="alert">{error}</p>}
       </section>
-
-      <section className="start-grid">
-        <Card className="save-column section-surface">
-          <CardHeader className="panel-header">
-            <p className="panel-kicker">这台设备上的房间与旧版存档</p>
-            <h2>继续旧局</h2>
-          </CardHeader>
-          {loading ? (
-            <CardContent className="save-list">
-              <Skeleton className="h-20 w-full rounded-none" />
-              <Skeleton className="h-20 w-full rounded-none" />
-            </CardContent>
-          ) : null}
-          {error ? <p className="error-copy">{error}</p> : null}
-          {rooms.map(room=><Button key={room.id} variant="secondary" onClick={()=>navigate('/room/'+room.id)}>{room.title} · 进入房间</Button>)}
-          {!loading && !rooms.length && saves.length === 0 ? (
-            <div className="empty-state">
-              <p>还没有存档。创建第一局后会出现在这里。</p>
-            </div>
-          ) : null}
-          <CardContent className="save-list">
-            {saves.map((save) => (
-              <Button
-                key={save.sessionId}
-                className="save-item"
-                fullWidth
-                variant="secondary"
-                onClick={() => navigate(`/session/${save.sessionId}`)}
-              >
-                <div className="save-item-copy">
-                  <strong>{save.title}</strong>
-                  <p>{save.dynamicGuide}</p>
-                </div>
-                <div className="save-item-meta">
-                  <Chip size="sm" variant="soft">{`${save.countdownName || '氧气'} ${save.oxygen}`}</Chip>
-                  <Chip className={save.danger > 2 ? 'danger-chip' : ''} size="sm" variant="soft">{`危险 ${save.danger}`}</Chip>
-                </div>
-              </Button>
-            ))}
-          </CardContent>
-        </Card>
-      </section>
+      {hasGames && <section id="archive" className="paper">
+        <div className="caption">本机存档</div>
+        <h2>故事档案</h2>
+        {rooms.map(room => <button key={room.id} onClick={()=>navigate('/room/'+room.id)}>
+          {room.title}<small>进入房间 →</small>
+        </button>)}
+        {saves.map(save => <button key={save.sessionId} onClick={()=>navigate('/session/'+save.sessionId)}>
+          {save.title}<small>{save.dynamicGuide}</small>
+          <small>{save.countdownName || '氧气'} {save.oxygen}　危险 {save.danger}</small>
+        </button>)}
+      </section>}
     </main>
   );
 }

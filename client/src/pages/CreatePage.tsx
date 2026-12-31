@@ -1,8 +1,14 @@
 import { ChangeEvent, FormEvent, useState } from 'react';
-import { Button, Card, CardContent, CardHeader, TextArea } from '@heroui/react';
+
 import { useNavigate } from 'react-router-dom';
 import type { StoryGameMode } from '@wax-museum/shared';
 import { roomRequest } from '../lib/rooms';
+
+const inspirations: [string,string][] = [
+  ['风雪山庄', '暴雪封住了山庄唯一的出口。晚餐时，桌上多了一副餐具，主人却不见了。'],
+  ['午夜列车', '午夜列车停在一座废弃的车站。广播念出下一位下车人的名字，车厢里却没人认识他。'],
+  ['深海潜艇', '潜艇沉入海沟，氧气即将耗尽。舱外忽然传来有规律的敲击声。']
+];
 
 const MODE_OPTIONS: Array<{ value: StoryGameMode; label: string; hint: string }> = [
   { value: 'survival', label: '生存', hint: '在限定回合内尽可能活下来，活着撑到终点的玩家都算胜利。' },
@@ -39,47 +45,27 @@ export function CreatePage({classic=false}:{classic?:boolean}) {
   }
 
   return (
-    <main className="shell shell-create">
-      <section className="create-hero">
-        <p className="eyebrow">{classic?'旧版单机 · 潜艇规则':'开放世界 · 新故事'}</p>
+    <main className="museum setup">
+      <button className="back" onClick={() => navigate('/')}>← 返回大厅</button>
+      <form className="paper" onSubmit={handleSubmit} aria-busy={busy}>
+        <div className="caption">{classic?'旧版单机 · 潜艇规则':'蜡像馆　/　新故事'}</div>
         <h1>设定你的故事。</h1>
-        <p className="lede">描述一个场景，选择玩法模式、参与人数和回合数。编剧负责设定世界，故事会随每个人的行动改变。</p>
-      </section>
-
-      <form className="create-layout" onSubmit={handleSubmit}>
-        <Card className="writer-stage section-surface">
-          <CardContent className="writer-prompt-panel">
-            <div className="field-stack">
-              <span className="field-label">故事 Prompt</span>
-              <TextArea
-                aria-label="故事 Prompt"
-                rows={4}
-                value={backgroundPrompt}
-                onChange={(event: ChangeEvent<HTMLTextAreaElement>) => setBackgroundPrompt(event.target.value)}
-                placeholder="例如：风雪山庄，4人，逃生/破案，关系复杂，最后要有一次反转。"
-                variant="secondary"
-              />
-            </div>
-            <div className="field-stack">
-              <span className="field-label">游戏模式</span>
-              <div className="mode-select-grid" role="radiogroup" aria-label="游戏模式">
-                {MODE_OPTIONS.map((option) => {
-                  const active = option.value === storyGameMode;
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      className={`mode-option ${active ? 'mode-option-active' : ''}`}
-                      onClick={() => setStoryGameMode(option.value)}
-                      aria-pressed={active}
-                    >
-                      <strong>{option.label}</strong>
-                      <span>{option.hint}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+        <fieldset disabled={busy}>
+          <label htmlFor="premise">故事背景</label>
+          <textarea id="premise" rows={3} value={backgroundPrompt}
+            onChange={(event: ChangeEvent<HTMLTextAreaElement>) => setBackgroundPrompt(event.target.value)}
+            placeholder="故事发生在哪里？写下一场意外，或选一个开场。"/>
+          <div className="seeds">
+            {inspirations.map(([name,text]) => <button key={name} type="button"
+              onClick={() => setBackgroundPrompt(text)}>{name}</button>)}
+          </div>
+          <div className="choices" role="group" aria-label="游戏模式">
+            {MODE_OPTIONS.map(option => <button type="button" key={option.value}
+              aria-pressed={option.value===storyGameMode} onClick={()=>setStoryGameMode(option.value)}>
+              {option.label}
+            </button>)}
+          </div>
+          <small aria-live="polite">{MODE_OPTIONS.find(o=>o.value===storyGameMode)?.hint}</small>
             <div className="select-row">
               <label className="field-stack">
                 <span className="field-label">角色数量</span>
@@ -100,40 +86,24 @@ export function CreatePage({classic=false}:{classic?:boolean}) {
                   onChange={(event) => setRoundCount(Number(event.target.value))}
                   disabled={storyGameMode === 'versus'}
                 >
+                  {storyGameMode==='versus' ? <option value={roundCount}>不限回合</option> : <>
                   <option value={6}>6 回合 · 短局</option>
                   <option value={8}>8 回合 · 标准</option>
                   <option value={10}>10 回合 · 长局</option>
                   <option value={12}>12 回合 · 复杂</option>
-                  <option value={16}>16 回合 · 超长局</option>
+                  <option value={16}>16 回合 · 超长局</option></>}
                 </select>
               </label>
             </div>
-            <p className="select-hint">
-              {classic?'旧版使用浏览器存档。':'空位由 AI 扮演。每轮掷先攻，每人有 2 到 4 点行动点，可提前结束自己的回合。'}
-            </p>
-          </CardContent>
-        </Card>
 
-        <aside className="briefing-panel">
-          <Card className="section-surface">
-            <CardHeader className="panel-header">
-              <p className="panel-kicker">下一步</p>
-              <h2>生成剧本与角色</h2>
-            </CardHeader>
-            <CardContent className="writer-stage">
-              <p className="muted-copy">{classic?'旧版自定义题材沿用潜艇地图与任务。':'编剧将创作世界、人物关系和隐藏真相。进入房间后选角，开局时各自领取秘密。生成可能需要几分钟，请保持此页打开。'}</p>
-              {error && <p className="error-copy" role="alert">{error}</p>}
-              <div className="hero-actions">
-                <Button type="submit" variant="primary" isDisabled={busy || !backgroundPrompt.trim()}>
-              {busy?'编剧正在构建世界…':'生成剧本'}
-                </Button>
-                <Button type="button" variant="outline" onClick={() => navigate('/')}>
-              返回
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </aside>
+        </fieldset>
+        <footer>
+          <small>{classic?'使用浏览器存档，沿用潜艇地图与任务。':'生成后进入房间选角，空位由 AI 扮演。生成可能需要几分钟，请保持此页打开。'}</small>
+          <button type="submit" className="gold" disabled={busy || !backgroundPrompt.trim()}>
+            {busy?'正在编写故事…':'生成剧本'}
+          </button>
+        </footer>
+        {error && <p role="alert">{error}</p>}
       </form>
     </main>
   );

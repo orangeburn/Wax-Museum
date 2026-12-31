@@ -23,7 +23,7 @@ describe('app flow', () => {
       const op = JSON.parse(String(init.body || '{}'));
       if (op.type === 'seat') Object.assign(room,{mySeat:'a',cast:[{...cast[0],human:true}]});
       if (op.type === 'start' || op.type === 'turn') Object.assign(room,{
-        phase:'playing',current:'a',me:{id:'a',place:'船头',inventory:[],objects:[],nearby:[],
+        phase:'playing',current:'a',me:{id:'a',canSpeak:true,place:'船头',inventory:[],objects:[],nearby:[],
           memories:op.type==='turn'?[{text:'绳结松开了'}]:[]}
       });
       if (op.type) room.revision++;
@@ -32,11 +32,15 @@ describe('app flow', () => {
     vi.stubGlobal('fetch',api);
     render(<MemoryRouter initialEntries={['/']}><AppRoutes /></MemoryRouter>);
     await user.click(screen.getByRole('button',{name:'开始新局'}));
-    await user.type(screen.getByLabelText('故事 Prompt'),'古渡');
+    await user.type(screen.getByLabelText('故事背景'),'古渡');
     await user.click(screen.getByRole('button',{name:'生成剧本'}));
     await user.click(await screen.findByRole('button',{name:/梁月/}));
     await user.click(screen.getByRole('button',{name:'开始游戏'}));
     await user.type(await screen.findByLabelText('自然语言行动'),'悄悄松开绳结');
+    await user.click(screen.getByRole('button',{name:/现场发言/}));
+    await user.type(screen.getByLabelText('现场发言'),'有人吗');
+    await user.click(screen.getByRole('button',{name:/行动 · 1 点/}));
+    expect(screen.getByLabelText('自然语言行动')).toHaveValue('悄悄松开绳结');
     await user.click(screen.getByRole('button',{name:'执行行动'}));
     expect(await screen.findByText('绳结松开了')).toBeInTheDocument();
     expect(api.mock.calls.some(([url,init])=>url==='/api/rooms/test' &&
@@ -52,11 +56,11 @@ describe('app flow', () => {
       </MemoryRouter>
     );
 
-    await screen.findByText('继续旧局');
+    expect(screen.queryByText('继续旧局')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '旧版单机' }));
 
     await screen.findByText('设定你的故事。');
-    await user.type(screen.getByLabelText('故事 Prompt'), '风雪山庄，4人，逃生/破案');
+    await user.type(screen.getByLabelText('故事背景'), '风雪山庄，4人，逃生/破案');
     await user.selectOptions(screen.getByLabelText('角色数量'), '4');
     await user.click(screen.getByRole('button', { name: '生成剧本' }));
 
@@ -87,7 +91,7 @@ describe('app flow', () => {
     );
 
     await screen.findByText('设定你的故事。');
-    await user.type(screen.getByLabelText('故事 Prompt'), '失事潜艇');
+    await user.type(screen.getByLabelText('故事背景'), '失事潜艇');
     await user.click(screen.getByRole('button', { name: '生成剧本' }));
     await screen.findByText('构建故事与角色。');
     await user.click(await screen.findByRole('button', { name: '进入故事' }));
