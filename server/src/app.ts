@@ -30,7 +30,7 @@ export function createApp(options: AppOptions = {}) {
   if (process.env.WAX_PROVIDER!=='codex') app.use(cors());
   app.use((request, _response, next) => withLlmRequestConfig(request, next));
   app.get('/health', (_request, response) => {
-    response.json({ ok: true });
+    response.json({ ok: true, rooms: true });
   });
   if (process.env.WAX_PROVIDER!=='codex') app.use('/api', createSessionRouter(sessionService));
   const client = path.resolve(__dirname, '../../client/dist');

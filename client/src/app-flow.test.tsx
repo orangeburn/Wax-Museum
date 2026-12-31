@@ -15,11 +15,46 @@ describe('app flow', () => {
     vi.unstubAllGlobals();
   });
 
-  it('opens a server room by default and sends free text without a local action parser', async () => {
+  it('plays a local story through the configured API and restores it without a room server', async () => {
+    const {soloGame,soloPrefix}=await import('./lib/solo');
+    const {saveLlmSettings}=await import('./lib/llm-settings');
+    saveLlmSettings({apiKey:'test-token',baseUrl:'https://example.invalid/v1/',model:'test-model'});
+    localStorage.setItem('wax.language','en');
+    const world={
+      title:'Night',opening:'Snow',objective:'Wait',laws:['Cold'],tensions:[],items:[],
+      facts:[{id:'truth',truth:'Midnight'}],places:[{id:'hall',name:'Hall',scene:'Lights'}],
+      cast:['one','two'].map(id=>({id,name:id,identity:'Guest',secret:'Safe',agenda:'Live',condition:'OK',
+        stats:{physique:3,mind:3,empathy:3},trait:'Strong',specialty:'mind',place:'hall'}))
+    };
+    const ruling={kind:'resolve',reason:'OK',outcome:'success',actors:[],scenes:[],items:[],
+      perceptions:[{who:'one',text:'You see snow.'}]};
+    const api=vi.fn(async (url:string,init:RequestInit)=>{
+      expect(url).toBe('https://example.invalid/v1/chat/completions');
+      expect(init.headers).toMatchObject({Authorization:'Bearer test-token'});
+      const request=JSON.parse(String(init.body));
+      expect(request.model).toBe('test-model');
+      expect(request.messages[0].content).toContain('English');
+      return Response.json({choices:[{message:{content:JSON.stringify(api.mock.calls.length===1?world:ruling)}}]});
+    });
+    vi.stubGlobal('fetch',api);
+    const random=vi.spyOn(Math,'random').mockReturnValue(0.5);
+    try {
+      const {id}=await soloGame('',{prompt:'Snow',storyGameMode:'survival',playerCount:2,roundCount:6});
+      await soloGame(id,{type:'seat',revision:0,id:'one'});
+      await soloGame(id,{type:'start',revision:1});
+      await soloGame(id,{type:'turn',revision:2,intent:'Look'});
+      expect((await soloGame(id)).me?.memories.at(-1)?.text).toBe('You see snow.');
+      expect(localStorage.getItem(soloPrefix+id)).not.toContain('test-token');
+      expect(api).toHaveBeenCalledTimes(2);
+    } finally {random.mockRestore();}
+  });
+
+  it('opens a server room when explicitly selected and sends free text without a local action parser', async () => {
     const user = userEvent.setup();
     const cast = [{id:'a',name:'梁月',identity:'守夜人',human:false}];
     const room = {id:'test',revision:0,phase:'lobby',host:true,cast,title:'渡口',round:1};
     const api = vi.fn(async (url: string, init: RequestInit) => {
+      if (url==="/health") return Response.json({rooms:true});
       const op = JSON.parse(String(init.body || '{}'));
       if (op.type === 'seat') Object.assign(room,{mySeat:'a',cast:[{...cast[0],human:true}]});
       if (op.type === 'start' || op.type === 'turn') Object.assign(room,{
@@ -32,6 +67,7 @@ describe('app flow', () => {
     vi.stubGlobal('fetch',api);
     render(<MemoryRouter initialEntries={['/']}><AppRoutes /></MemoryRouter>);
     await user.click(screen.getByRole('button',{name:'开始新局'}));
+    await user.click(await screen.findByLabelText(/联机游戏/));
     await user.type(screen.getByLabelText('故事背景'),'古渡');
     await user.click(screen.getByRole('button',{name:'生成剧本'}));
     await user.click(await screen.findByRole('button',{name:/梁月/}));

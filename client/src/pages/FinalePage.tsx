@@ -1,3 +1,4 @@
+import {t} from '../lib/i18n';
 import type { FinaleReport, SessionSnapshot } from '@wax-museum/shared';
 import { Button, Card, CardContent, Chip } from '@heroui/react';
 import { useEffect, useState } from 'react';
@@ -44,22 +45,22 @@ export function FinalePage() {
       const report = await generateFinaleReport(sessionId, true);
       setFinale(report);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : '生成结算失败');
+      setError(reason instanceof Error ? reason.message : t("生成结算失败"));
     } finally {
       setGenerating(false);
     }
   }
 
   if (loading) {
-    return <main className="shell game-loading">读取结算档案...</main>;
+    return <main className="shell game-loading">{t("读取结算档案...")}</main>;
   }
 
   if (!session) {
     return (
       <main className="shell game-loading">
         <div>
-          <p className="error-copy">{error ?? '未找到该存档。'}</p>
-          <Link to="/" className="muted-copy">返回首页</Link>
+          <p className="error-copy">{error ?? t("未找到该存档。")}</p>
+          <Link to="/" className="muted-copy">{t("返回首页")}</Link>
         </div>
       </main>
     );
@@ -69,8 +70,8 @@ export function FinalePage() {
     return (
       <main className="shell game-loading">
         <div>
-          <p className="error-copy">本局还没有结束。</p>
-          <Link to={`/session/${session.sessionId}`} className="muted-copy">回到游戏</Link>
+          <p className="error-copy">{t("本局还没有结束。")}</p>
+          <Link to={`/session/${session.sessionId}`} className="muted-copy">{t("回到游戏")}</Link>
         </div>
       </main>
     );
@@ -80,15 +81,15 @@ export function FinalePage() {
     <main className="shell shell-finale">
       <header className="finale-page-header">
         <div>
-          <p className="panel-kicker">{finale?.title ?? '结算生成中'}</p>
+          <p className="panel-kicker">{finale?.title ?? t("结算生成中")}</p>
           <h1>{finale?.novelTitle ?? session.scenario.title}</h1>
-          <p className="muted-copy">{finale?.verdict ?? '正在根据本局记录生成角色高光与中短篇故事。'}</p>
+          <p className="muted-copy">{finale?.verdict ?? t("正在根据本局记录生成角色高光与中短篇故事。")}</p>
         </div>
         <div className="hero-actions">
           <Button type="button" variant="secondary" onClick={handleRegenerate} isDisabled={generating}>
-            {generating ? '生成中...' : '重新生成'}
+            {generating ? t("生成中...") : t("重新生成")}
           </Button>
-          <Link to={`/session/${session.sessionId}`} className="muted-copy">回看本局</Link>
+          <Link to={`/session/${session.sessionId}`} className="muted-copy">{t("回看本局")}</Link>
         </div>
       </header>
 
@@ -96,17 +97,17 @@ export function FinalePage() {
         <Card className="section-surface">
           <CardContent className="writer-stage">
             <p className="error-copy">{error}</p>
-            <p className="muted-copy">请先在右上角填写 API Key 和模型设置，然后重新生成。</p>
+            <p className="muted-copy">{t("请先在右上角填写 API Key 和模型设置，然后重新生成。")}</p>
           </CardContent>
         </Card>
       ) : null}
 
       {finale ? (
-        <section className="finale-board" aria-label="结算画面">
+        <section className="finale-board" aria-label={t("结算画面")}>
           <div className="finale-layout">
             <section className="finale-main">
               <div className="finale-section">
-                <p className="panel-kicker">角色高光</p>
+                <p className="panel-kicker">{t("角色高光")}</p>
                 <div className="highlight-grid">
                   {finale.characterHighlights.map((entry) => (
                     <article key={entry.actorId} className={`highlight-card highlight-${entry.actorType}`}>
@@ -126,7 +127,7 @@ export function FinalePage() {
               </div>
 
               <div className="finale-section">
-                <p className="panel-kicker">中短篇故事</p>
+                <p className="panel-kicker">{t("中短篇故事")}</p>
                 <article className="novel-paper">
                   {finale.novelStory.split('\n\n').map((paragraph) => (
                     <p key={paragraph}>{paragraph}</p>
@@ -137,7 +138,7 @@ export function FinalePage() {
 
             <aside className="finale-timeline">
               <div className="panel-header">
-                <p className="panel-kicker">本局记录</p>
+                <p className="panel-kicker">{t("本局记录")}</p>
                 <h2>{finale.subtitle}</h2>
               </div>
               <ol>
@@ -150,7 +151,7 @@ export function FinalePage() {
         </section>
       ) : (
         <section className="finale-board">
-          <p className="muted-copy">{generating ? 'LLM 正在整理本局高光与小说...' : '等待生成。'}</p>
+          <p className="muted-copy">{generating ? t("LLM 正在整理本局高光与小说...") : t("等待生成。")}</p>
         </section>
       )}
     </main>

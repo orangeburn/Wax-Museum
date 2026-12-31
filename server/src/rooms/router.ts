@@ -7,6 +7,7 @@ import { ask, callModel, type Model } from './model.js';
 import { beginRound, pass, speak, play, verify, view, type Room } from './world.js';
 
 const setup = z.object({
+  locale:z.enum(['zh-CN','zh-TW','en']).default('zh-CN'),
   prompt:z.string().trim().min(1).max(4000),
   playerCount:z.number().int().min(2).max(6),
   storyGameMode:z.enum(['survival','puzzle','versus']),
@@ -49,11 +50,11 @@ export function roomRouter(directory:string, model:Model=callModel, random = Mat
   router.post('/',async(req,res)=>{
     const data = setup.parse(req.body);
     const limit = data.storyGameMode==='versus'?undefined:data.roundCount;
-    const world = await ask(model,'writer',{...data,roundCount:limit});
+    const world = await ask((role,input)=>model(role,input,data.locale),'writer',{...data,roundCount:limit});
     verify(world);
     if (world.cast.length!==data.playerCount) throw new Error('编剧生成的角色数不符，请重新生成');
     const room:Room = {id:randomUUID(),revision:0,phase:'lobby',round:1,mode:data.storyGameMode,
-      host:randomUUID(),seats:[],limit,world,events:[]};
+      locale:data.locale,host:randomUUID(),seats:[],limit,world,events:[]};
     await save(room);
     res.status(201).json({token:room.host,room:view(room,room.host)});
   });
@@ -95,7 +96,7 @@ export function roomRouter(directory:string, model:Model=callModel, random = Mat
         pass(room,token,random);
       } else {
         if (!seat) throw new Error('请使用选角时的浏览器进入');
-        await play(room,token,action.intent,model,random,action.endTurn);
+        await play(room,token,action.intent,(role,input)=>model(role,input,room.locale),random,action.endTurn);
       }
       room.revision++;
       await save(room);

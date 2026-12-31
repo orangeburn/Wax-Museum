@@ -1,3 +1,4 @@
+import {t} from '../lib/i18n';
 import { CUSTOM_TAG_WHITELIST, type StoryGameMode, type StoryOutlineResponse, type WriterDraftResponse, type WriterRole } from '@wax-museum/shared';
 import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from 'react';
 import { Button, Card, CardContent, CardHeader, Chip, Input, Skeleton, TextArea } from '@heroui/react';
@@ -5,13 +6,14 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { ApiResponseError, createSession, generateStoryOutline, generateWriterDraft } from '../lib/api';
 
 type RevealStage = 'loading-outline' | 'loading-roles' | 'roles';
+export function DraftPage() {
 const MODE_LABELS: Record<StoryGameMode, string> = {
-  survival: '生存',
-  puzzle: '解谜',
-  versus: '对抗'
+  survival: t("生存"),
+  puzzle: t("解谜"),
+  versus: t("对抗")
 };
 
-export function DraftPage() {
+
   const navigate = useNavigate();
   const location = useLocation();
   const promptFromState = (location.state as { prompt?: string } | null)?.prompt?.trim() ?? '';
@@ -80,7 +82,7 @@ export function DraftPage() {
         if (cancelled) return;
         setDraft(null);
         setSelectedRoleId(null);
-        setError(reason instanceof ApiResponseError ? reason.message : '生成失败');
+        setError(reason instanceof ApiResponseError ? reason.message : t("生成失败"));
       } finally {
         if (!cancelled) setGenerating(false);
       }
@@ -156,10 +158,10 @@ export function DraftPage() {
   return (
     <main className="shell shell-create">
       <section className="create-hero">
-        <p className="eyebrow">剧本生成</p>
-        <h1>构建故事与角色。</h1>
+        <p className="eyebrow">{t("剧本生成")}</p>
+        <h1>{t("构建故事与角色。")}</h1>
         <p className="lede">Prompt：{prompt}</p>
-        <p className="muted-copy">{MODE_LABELS[storyGameMode]} · {playerCount} 人 · {storyGameMode === 'versus' ? '不限回合' : `${roundCount} 回合`}</p>
+        <p className="muted-copy">{MODE_LABELS[storyGameMode]} · {playerCount} {t("人 ·")} {storyGameMode === 'versus' ? t("不限回合") : `${roundCount} ${t("回合")}`}</p>
       </section>
 
       <form className="create-layout" onSubmit={handleSubmit}>
@@ -167,7 +169,7 @@ export function DraftPage() {
           {generating || revealStage === 'loading-outline' ? (
             <Card className="story-outline-card story-bible-card is-empty section-surface">
               <CardContent className="writer-stage">
-                <p className="panel-kicker">生成中</p>
+                <p className="panel-kicker">{t("生成中")}</p>
                 <Skeleton className="h-5 w-40 rounded-none" />
                 <Skeleton className="h-16 w-full rounded-none" />
               </CardContent>
@@ -177,54 +179,54 @@ export function DraftPage() {
           {outline ? (
             <Card className="story-outline-card section-surface">
               <CardHeader className="panel-header">
-                <p className="panel-kicker">故事大纲</p>
+                <p className="panel-kicker">{t("故事大纲")}</p>
                 <h2>{outline.title}</h2>
               </CardHeader>
               <CardContent className="writer-stage">
-                <p><strong>前提：</strong>{outline.premise}</p>
-                {outline.modeGoal ? <p className="muted-copy"><strong>玩法目标：</strong>{outline.modeGoal}</p> : null}
-                <p className="muted-copy"><strong>反转：</strong>{outline.twist}</p>
-                <p className="muted-copy"><strong>开场：</strong>{outline.openingHook}</p>
+                <p><strong>{t("前提：")}</strong>{outline.premise}</p>
+                {outline.modeGoal ? <p className="muted-copy"><strong>{t("玩法目标：")}</strong>{outline.modeGoal}</p> : null}
+                <p className="muted-copy"><strong>{t("反转：")}</strong>{outline.twist}</p>
+                <p className="muted-copy"><strong>{t("开场：")}</strong>{outline.openingHook}</p>
               </CardContent>
             </Card>
           ) : null}
 
-          {revealStage === 'loading-roles' ? <p className="muted-copy">正在生成角色卡…</p> : null}
+          {revealStage === 'loading-roles' ? <p className="muted-copy">{t("正在生成角色卡…")}</p> : null}
 
           <div className="select-row">
             <label className="field-stack">
-              <span className="field-label">游戏模式</span>
+              <span className="field-label">{t("游戏模式")}</span>
               <select className="field-select" value={storyGameMode} onChange={(event) => setStoryGameMode(event.target.value as StoryGameMode)} disabled={generating}>
-                <option value="survival">生存</option>
-                <option value="puzzle">解谜</option>
-                <option value="versus">对抗</option>
+                <option value="survival">{t("生存")}</option>
+                <option value="puzzle">{t("解谜")}</option>
+                <option value="versus">{t("对抗")}</option>
               </select>
             </label>
             <label className="field-stack">
-              <span className="field-label">角色数量</span>
+              <span className="field-label">{t("角色数量")}</span>
               <select className="field-select" value={playerCount} onChange={(event) => setPlayerCount(Number(event.target.value))} disabled={generating}>
-                <option value={1}>1 人</option>
-                <option value={2}>2 人</option>
-                <option value={3}>3 人</option>
-                <option value={4}>4 人</option>
-                <option value={5}>5 人</option>
-                <option value={6}>6 人</option>
+                <option value={1}>{t("1 人")}</option>
+                <option value={2}>{t("2 人")}</option>
+                <option value={3}>{t("3 人")}</option>
+                <option value={4}>{t("4 人")}</option>
+                <option value={5}>{t("5 人")}</option>
+                <option value={6}>{t("6 人")}</option>
               </select>
             </label>
             <label className="field-stack">
-              <span className="field-label">回合数</span>
+              <span className="field-label">{t("回合数")}</span>
               <select className="field-select" value={roundCount} onChange={(event) => setRoundCount(Number(event.target.value))} disabled={generating || storyGameMode === 'versus'}>
-                <option value={6}>6 回合 · 短局</option>
-                <option value={8}>8 回合 · 标准</option>
-                <option value={10}>10 回合 · 长局</option>
-                <option value={12}>12 回合 · 复杂</option>
-                <option value={16}>16 回合 · 超长局</option>
+                <option value={6}>{t("6 回合 · 短局")}</option>
+                <option value={8}>{t("8 回合 · 标准")}</option>
+                <option value={10}>{t("10 回合 · 长局")}</option>
+                <option value={12}>{t("12 回合 · 复杂")}</option>
+                <option value={16}>{t("16 回合 · 超长局")}</option>
               </select>
             </label>
           </div>
 
           {draft && revealStage === 'roles' ? (
-            <section className="role-grid" aria-label="编剧生成角色">
+            <section className="role-grid" aria-label={t("编剧生成角色")}>
               {draft.bible.roles.map((role) => {
                 const active = role.id === selectedRole?.id;
                 return (
@@ -251,16 +253,16 @@ export function DraftPage() {
         <aside className="briefing-panel">
           <Card className="section-surface">
             <CardHeader className="panel-header">
-              <p className="panel-kicker">选中角色</p>
-              <h2>{selectedRole?.label ?? '等待角色'}</h2>
+              <p className="panel-kicker">{t("选中角色")}</p>
+              <h2>{selectedRole?.label ?? t("等待角色")}</h2>
             </CardHeader>
             <CardContent className="writer-stage">
-              <p className="muted-copy">{selectedRole?.publicIdentity ?? '等待角色生成完成。'}</p>
-              {selectedRole ? <Chip size="sm" variant="soft">{`建议 Tag：${selectedRole.suggestedTag}`}</Chip> : null}
+              <p className="muted-copy">{selectedRole?.publicIdentity ?? t("等待角色生成完成。")}</p>
+              {selectedRole ? <Chip size="sm" variant="soft">{`${t("建议标签")} · ${selectedRole.suggestedTag}`}</Chip> : null}
               <div className="field-stack">
-                <span className="field-label">角色背景</span>
+                <span className="field-label">{t("角色背景")}</span>
                 <TextArea
-                  aria-label="角色背景"
+                  aria-label={t("角色背景")}
                   rows={4}
                   value={customBackground}
                   onChange={(event: ChangeEvent<HTMLTextAreaElement>) => setCustomBackground(event.target.value)}
@@ -268,9 +270,9 @@ export function DraftPage() {
                 />
               </div>
               <div className="field-stack">
-                <span className="field-label">自定义 Tag</span>
+                <span className="field-label">{t("自定义 Tag")}</span>
                 <Input
-                  aria-label="自定义 Tag"
+                  aria-label={t("自定义 Tag")}
                   value={customTag}
                   onChange={(event) => setCustomTag(event.target.value)}
                   list="tag-whitelist"
@@ -282,10 +284,10 @@ export function DraftPage() {
               </datalist>
               <div className="hero-actions">
                 <Button type="submit" variant="primary" isDisabled={loading || !draft || !selectedRole || revealStage !== 'roles'}>
-                  {loading ? '写入故事中…' : '进入故事'}
+                  {loading ? t("写入故事中…") : t("进入故事")}
                 </Button>
                 <Button type="button" variant="outline" onClick={() => navigate('/create')}>
-                  返回
+                  {t("返回")}
                 </Button>
               </div>
             </CardContent>

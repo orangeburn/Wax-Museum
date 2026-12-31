@@ -167,3 +167,50 @@
   .dossiers br {display:none}
   .lobby footer {position:sticky;bottom:0;background:#181511;padding-block:10px}
 }
+
+.api-key-dock {position:absolute}
+.api-key-dock .language,.api-key-dock .api-key-trigger,.api-key-dock .github-link {
+  font-size:14px;color:#edd2a8;background:#181410;border:1px solid #dab78166;
+  border-radius:4px;min-height:36px;padding:0 10px;box-shadow:none
+}
+.api-key-dock .api-key-trigger[aria-expanded=true] {border-color:#edd2a8}
+.api-key-popover {max-height:calc(100dvh - 76px);overflow:auto}
+.museum:is(.setup,.play,.lobby) {padding-top:70px}
+.online {display:block;margin:10px 0}
+html:lang(en) .entrance h1 {font-size:clamp(48px,7vw,92px);letter-spacing:0;line-height:1.05}
+html:lang(en) .engraving {font-size:0;gap:0}
+html:lang(en) .imprint {letter-spacing:.15em}
+html:lang(en) .entrance nav :is(button,a) {letter-spacing:.03em}
+html:lang(en) .choices button {padding-inline:4px}
+html:lang(en) .choices button::before {display:none}
+html:lang(en) .caption {letter-spacing:.05em}
+html:lang(en) .turn {flex-wrap:wrap;gap:4px}
+@media(max-width:640px){
+  .api-key-dock .github-link {display:none}
+  .entrance {padding-top:84px}
+  html:lang(en) .dossiers b {margin:0;max-width:100%}
+  html:lang(en) .dossiers .caption {align-self:start}
+  html:lang(en) .museum footer button {padding-inline:10px;flex-shrink:1}
+  .seeds {gap:4px 12px}
+  .api-key-dock .top-link-row {gap:4px}
+}
+
+.llm-state {display:inline-flex;align-items:center;gap:5px;color:#d7c4a8;font-size:12px}
+.llm-state::before {content:'';width:7px;height:7px;border-radius:50%;background:currentColor}
+.llm-state.ready {color:#a9d899}
+.llm-state.testing {color:#ffd680}
+.llm-state.failed {color:#ffa494}
+.api-key-actions {flex-wrap:wrap}
+.api-key-form small {color:#d8c9b2}
+@media(max-width:420px){
+  .api-key-dock .language,.api-key-dock .api-key-trigger {padding:0 6px;font-size:13px}
+  .api-key-dock .gm-top-trigger {min-width:32px;padding:0 4px}
+}
+
+@media(min-width:721px) {
+  .api-key-dock {max-width:calc(100vw - 24px)}
+}
+.api-key-popover {background:#211c17;border-color:#dab78155;border-radius:5px}
+.api-key-form input {border-radius:4px;background:#120f0d;color:#f2e9d9}
+.api-key-form .api-key-actions button {border-radius:4px}
+.api-key-form .select-hint {color:#c2b7a7}

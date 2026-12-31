@@ -1,3 +1,4 @@
+import {t} from '../lib/i18n';
 import type { ActionResponse, ItemId, SessionSnapshot } from '@wax-museum/shared';
 import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from 'react';
 import { Button, Card, CardContent, CardHeader, Chip, TextArea } from '@heroui/react';
@@ -18,25 +19,25 @@ function getLocationLabel(snapshot: SessionSnapshot, locationId: string) {
 }
 
 function getLocationDescription(snapshot: SessionSnapshot, locationId: string) {
-  return snapshot.world.locations[locationId]?.description ?? '这个区域的信息暂时缺失。';
+  return snapshot.world.locations[locationId]?.description ?? t("这个区域的信息暂时缺失。");
 }
 
 function formatNpcAction(action?: string) {
   switch (action) {
-    case 'share-clue': return '分享线索';
-    case 'pressure': return '施压';
-    case 'observe': return '观察';
-    case 'collect-item': return '收集物资';
-    case 'use-item': return '使用物品';
-    case 'reposition': return '移动';
-    default: return action ?? '尚未行动';
+    case 'share-clue': return t("分享线索");
+    case 'pressure': return t("施压");
+    case 'observe': return t("观察");
+    case 'collect-item': return t("收集物资");
+    case 'use-item': return t("使用物品");
+    case 'reposition': return t("移动");
+    default: return action ?? t("尚未行动");
   }
 }
 
 function formatStress(stress: number) {
-  if (stress >= 4) return '高压';
-  if (stress >= 2) return '紧绷';
-  return '稳定';
+  if (stress >= 4) return t("高压");
+  if (stress >= 2) return t("紧绷");
+  return t("稳定");
 }
 
 export function GamePage() {
@@ -79,11 +80,11 @@ export function GamePage() {
   const secretAgenda = session?.player.secretAgenda ?? null;
   const isResolved = session?.phase === 'escaped' || session?.phase === 'failed';
   const currentEnvironment = session ? (session.world.environment?.[session.player.locationId] ?? []) : [];
-  const resolutionTitle = session?.phase === 'escaped' ? `你活着离开了 ${session?.scenario.title ?? '现场'}。` : `${session?.scenario.title ?? '这个现场'} 吞掉了最后一口气。`;
+  const resolutionTitle = (session?.phase==='escaped'?t("你活着离开了"):t("未能逃离"))+' '+(session?.scenario.title ?? t("现场"));
   const resolutionSummary =
     actionFeedback?.narration.scene ??
     latestEntry?.publicText ??
-    (session?.phase === 'escaped' ? `撤离完成。` : '秩序彻底崩塌。');
+    (session?.phase === 'escaped' ? t("撤离完成。") : t("秩序彻底崩塌。"));
   const playerAp = session?.world.playerActionPoints ?? 0;
   const activeActorId = session?.world.activeActorId;
   const gmNpcTraces = session?.gmNpcTraces ?? [];
@@ -102,7 +103,7 @@ export function GamePage() {
       setActionFeedback(response);
       setIntent('');
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : '行动失败');
+      setError(reason instanceof Error ? reason.message : t("行动失败"));
     } finally {
       setSending(false);
     }
@@ -122,7 +123,7 @@ export function GamePage() {
       setActionFeedback(response);
       setIntent('');
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : '行动失败');
+      setError(reason instanceof Error ? reason.message : t("行动失败"));
     } finally {
       setSending(false);
     }
@@ -136,11 +137,11 @@ export function GamePage() {
     setSending(true);
     setError(null);
     try {
-      const response = await postAction(sessionId, '结束回合');
+      const response = await postAction(sessionId, "结束回合");
       setSession(response.sessionSnapshot);
       setActionFeedback(response);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : '结束回合失败');
+      setError(reason instanceof Error ? reason.message : t("结束回合失败"));
     } finally {
       setSending(false);
     }
@@ -159,23 +160,23 @@ export function GamePage() {
       setSession(snapshot);
       setPublicMessage('');
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : '公屏发送失败');
+      setError(reason instanceof Error ? reason.message : t("公屏发送失败"));
     } finally {
       setSending(false);
     }
   }
 
   if (loading) {
-    return <main className="shell game-loading">同步故事现场…</main>;
+    return <main className="shell game-loading">{t("同步故事现场…")}</main>;
   }
 
   if (!session) {
     return (
       <main className="shell game-loading">
         <div>
-          <p className="error-copy">{error ?? '未找到该存档。'}</p>
+          <p className="error-copy">{error ?? t("未找到该存档。")}</p>
           <div className="hero-actions" style={{ justifyContent: 'center' }}>
-            <Link to="/" className="muted-copy">返回</Link>
+            <Link to="/" className="muted-copy">{t("返回")}</Link>
           </div>
         </div>
       </main>
@@ -185,14 +186,14 @@ export function GamePage() {
   return (
     <main className="shell shell-game">
       {gmOpen ? (
-        <section className="gm-window" role="dialog" aria-modal="false" aria-label="GM模式 NPC 思考与行动过程">
+        <section className="gm-window" role="dialog" aria-modal="false" aria-label={t("GM模式 NPC 思考与行动过程")}>
           <header className="gm-window-header">
             <div>
-              <p className="panel-kicker">GM 模式</p>
-              <h2>NPC 思考与行动</h2>
+              <p className="panel-kicker">{t("GM 模式")}</p>
+              <h2>{t("NPC 思考与行动")}</h2>
             </div>
             <Button type="button" size="sm" variant="secondary" onClick={() => setGmOpen(false)}>
-              关闭
+              {t("关闭")}
             </Button>
           </header>
           <div className="gm-window-body">
@@ -213,34 +214,34 @@ export function GamePage() {
                 </div>
                 <dl className="gm-thought-grid">
                   <div>
-                    <dt>隐藏动机</dt>
+                    <dt>{t("隐藏动机")}</dt>
                     <dd>{trace.hiddenDrive}</dd>
                   </div>
                   <div>
-                    <dt>当前目标</dt>
+                    <dt>{t("当前目标")}</dt>
                     <dd>{trace.thought.shortTermGoal}</dd>
                   </div>
                   <div>
-                    <dt>策略</dt>
+                    <dt>{t("策略")}</dt>
                     <dd>{trace.thought.strategy}</dd>
                   </div>
                   <div>
-                    <dt>状态</dt>
+                    <dt>{t("状态")}</dt>
                     <dd>{trace.status}</dd>
                   </div>
                 </dl>
                 <div className="gm-npc-section">
-                  <p className="panel-kicker">行动记忆</p>
+                  <p className="panel-kicker">{t("行动记忆")}</p>
                   <ol className="gm-memory-list">
                     {trace.memory.length ? trace.memory.map((entry, index) => (
                       <li key={`${trace.id}-memory-${index}`}>{entry}</li>
                     )) : (
-                      <li className="muted-copy">还没有留下行动记录。</li>
+                      <li className="muted-copy">{t("还没有留下行动记录。")}</li>
                     )}
                   </ol>
                 </div>
                 <div className="gm-npc-section">
-                  <p className="panel-kicker">可选行动</p>
+                  <p className="panel-kicker">{t("可选行动")}</p>
                   <div className="gm-action-list">
                     {trace.availableActionsHint.slice(0, 6).map((hint) => (
                       <span key={hint}>{hint}</span>
@@ -249,7 +250,7 @@ export function GamePage() {
                 </div>
               </article>
             )) : (
-              <p className="muted-copy">当前剧本没有可追踪的 NPC。</p>
+              <p className="muted-copy">{t("当前剧本没有可追踪的 NPC。")}</p>
             )}
           </div>
         </section>
@@ -258,14 +259,14 @@ export function GamePage() {
       {/* ── Status Ribbon ── */}
       <header className="status-ribbon">
         <div className="ribbon-heading">
-          <p className="panel-kicker">主线目标</p>
+          <p className="panel-kicker">{t("主线目标")}</p>
           <h1>{session.objectives.macroObjective}</h1>
         </div>
         <div className="ribbon-stats">
-          <Chip size="sm" variant="soft">{`回合 ${session.world.currentRound ?? 1}/${session.world.maxRounds ?? 8}`}</Chip>
+          <Chip size="sm" variant="soft">{`${t("回合")} ${session.world.currentRound ?? 1}/${session.world.maxRounds ?? 8}`}</Chip>
           <Chip size="sm" variant="soft">{`AP ${playerAp}`}</Chip>
           <Chip size="sm" variant="soft">{session.objectives.countdownLabel}</Chip>
-          <Chip className={session.world.danger > 2 ? 'danger-chip' : ''} size="sm" variant="soft">{`危险 ${session.world.danger}`}</Chip>
+          <Chip className={session.world.danger > 2 ? 'danger-chip' : ''} size="sm" variant="soft">{`${t("危险")} ${session.world.danger}`}</Chip>
           <Chip size="sm" variant="soft">{`HP ${session.player.hp}`}</Chip>
           <Chip size="sm" variant="soft">{`San ${session.player.san}`}</Chip>
           <Chip className={`phase-chip phase-${session.phase}`} size="sm" variant="soft">{session.phase}</Chip>
@@ -276,21 +277,21 @@ export function GamePage() {
       {isResolved ? (
         <section className={`resolution-banner resolution-${session.phase}`}>
           <div className="resolution-copy">
-            <p className="panel-kicker">{session.phase === 'escaped' ? '任务完成' : '任务结束'}</p>
+            <p className="panel-kicker">{session.phase === 'escaped' ? t("任务完成") : t("任务结束")}</p>
             <h2>{resolutionTitle}</h2>
             <p className="muted-copy">{resolutionSummary}</p>
           </div>
-          <div className="resolution-stats" aria-label="结算摘要">
+          <div className="resolution-stats" aria-label={t("结算摘要")}>
             <div>
               <span>{session.scenario.countdown.label}</span>
               <strong>{session.world.oxygen}</strong>
             </div>
             <div>
-              <span>危险等级</span>
+              <span>{t("危险等级")}</span>
               <strong>{session.world.danger}</strong>
             </div>
             <div>
-              <span>总行动</span>
+              <span>{t("总行动")}</span>
               <strong>{session.world.turn}</strong>
             </div>
           </div>
@@ -303,17 +304,17 @@ export function GamePage() {
         <aside className="sidebar player-rail">
           <Card className="section-surface">
             <CardHeader className="panel-header">
-              <p className="panel-kicker">角色</p>
+              <p className="panel-kicker">{t("角色")}</p>
               <h2>{session.player.archetypeLabel}</h2>
             </CardHeader>
             <CardContent className="writer-stage">
               <div className="stat-stack">
-                <div><span>体魄</span><strong>{session.player.stats.physique}</strong></div>
-                <div><span>心智</span><strong>{session.player.stats.mind}</strong></div>
-                <div><span>感性</span><strong>{session.player.stats.empathy}</strong></div>
+                <div><span>{t("体魄")}</span><strong>{session.player.stats.physique}</strong></div>
+                <div><span>{t("心智")}</span><strong>{session.player.stats.mind}</strong></div>
+                <div><span>{t("感性")}</span><strong>{session.player.stats.empathy}</strong></div>
               </div>
               <div className="sidebar-block">
-                <p className="panel-kicker">标签</p>
+                <p className="panel-kicker">{t("标签")}</p>
                 <div className="tag-list">
                   {session.player.tags.map((tag) => (
                     <Chip key={tag} size="sm" variant="soft">{tag}</Chip>
@@ -321,9 +322,9 @@ export function GamePage() {
                 </div>
               </div>
               <div className="sidebar-block">
-                <p className="panel-kicker">物品</p>
+                <p className="panel-kicker">{t("物品")}</p>
                 <ul className="item-list">
-                  {session.player.inventory.length ? session.player.inventory.map((item) => <li key={item}>{itemLabels[item] ?? item}</li>) : <li className="muted-copy">无</li>}
+                  {session.player.inventory.length ? session.player.inventory.map((item) => <li key={item}>{itemLabels[item] ?? item}</li>) : <li className="muted-copy">{t("无")}</li>}
                 </ul>
               </div>
             </CardContent>
@@ -331,7 +332,7 @@ export function GamePage() {
           {secretAgenda ? (
             <Card className="section-surface">
               <CardHeader className="panel-header">
-                <p className="panel-kicker">秘密目标</p>
+                <p className="panel-kicker">{t("秘密目标")}</p>
                 <h2>{secretAgenda.title}</h2>
               </CardHeader>
               <CardContent className="writer-stage">
@@ -366,14 +367,14 @@ export function GamePage() {
           <Card className="section-surface">
             <CardHeader className="log-header">
               <div>
-                <p className="panel-kicker">行动指引</p>
+                <p className="panel-kicker">{t("行动指引")}</p>
                 <h2>{session.objectives.dynamicGuide}</h2>
               </div>
               <Chip className="location-pill" size="sm" variant="soft">{getLocationLabel(session, session.player.locationId)}</Chip>
             </CardHeader>
             <CardContent className="narration-preview">
-              <p className="panel-kicker">最新事件</p>
-              <p>{actionFeedback?.narration.scene ?? latestEntry?.publicText ?? '你的第一条行动会出现在这里。'}</p>
+              <p className="panel-kicker">{t("最新事件")}</p>
+              <p>{actionFeedback?.narration.scene ?? latestEntry?.publicText ?? t("你的第一条行动会出现在这里。")}</p>
               {(actionFeedback?.narration.systems ?? []).length > 0 ? (
                 <div className="system-tags">
                   {(actionFeedback?.narration.systems ?? []).map((entry) => (
@@ -399,8 +400,8 @@ export function GamePage() {
 
           <Card className="section-surface public-chat-panel">
             <CardHeader className="panel-header">
-              <p className="panel-kicker">公屏</p>
-              <h2>所有角色可见</h2>
+              <p className="panel-kicker">{t("公屏")}</p>
+              <h2>{t("所有角色可见")}</h2>
             </CardHeader>
             <CardContent className="public-chat-content">
               <ol className="public-chat-stream">
@@ -413,50 +414,50 @@ export function GamePage() {
                     <p>{message.content}</p>
                   </li>
                 )) : (
-                  <li className="muted-copy">还没有人开口。</li>
+                  <li className="muted-copy">{t("还没有人开口。")}</li>
                 )}
               </ol>
               <form className="public-chat-form" onSubmit={handlePublicMessageSubmit}>
                 <TextArea
-                  aria-label="公屏发言"
+                  aria-label={t("公屏发言")}
                   rows={2}
                   value={publicMessage}
                   maxLength={180}
                   onChange={(event: ChangeEvent<HTMLTextAreaElement>) => setPublicMessage(event.target.value)}
-                  placeholder={session.phase === 'active' ? '向所有角色发一条公开信息…' : '本局已结束。'}
+                  placeholder={session.phase === 'active' ? t("向所有角色发一条公开信息…") : t("本局已结束。")}
                   disabled={session.phase !== 'active'}
                   variant="secondary"
                 />
                 <Button type="submit" variant="secondary" isDisabled={sending || session.phase !== 'active' || !publicMessage.trim()}>
-                  发送
+                  {t("发送")}
                 </Button>
               </form>
             </CardContent>
           </Card>
 
           <form className="command-form" onSubmit={handleSubmit}>
-            <span className="field-label">{session.phase === 'active' ? '行动输入' : '本局已结束'}</span>
+            <span className="field-label">{session.phase === 'active' ? t("行动输入") : t("本局已结束")}</span>
             <div className="command-row">
               <TextArea
-                aria-label="自然语言行动"
+                aria-label={t("自然语言行动")}
                 rows={2}
                 value={intent}
                 onChange={(event: ChangeEvent<HTMLTextAreaElement>) => setIntent(event.target.value)}
-                placeholder={session.phase === 'active' ? '描述你想做的事…' : '返回首页再开一局。'}
+                placeholder={session.phase === 'active' ? t("描述你想做的事…") : t("返回首页再开一局。")}
                 disabled={session.phase !== 'active'}
                 variant="secondary"
               />
               <Button type="submit" variant="primary" isDisabled={sending || session.phase !== 'active'}>
-                {sending ? '…' : '执行行动'}
+                {sending ? '…' : t("执行行动")}
               </Button>
             </div>
             {error ? <p className="error-copy">{error}</p> : null}
             {!isResolved ? (
-              <Link to="/" className="muted-copy" style={{ fontSize: '0.75rem' }}>返回首页</Link>
+              <Link to="/" className="muted-copy" style={{ fontSize: '0.75rem' }}>{t("返回首页")}</Link>
             ) : (
               <div className="hero-actions">
-                <Link to={`/session/${session.sessionId}/finale`} className="finale-link">生成结算故事</Link>
-                <Link to="/" className="muted-copy">再开一局</Link>
+                <Link to={`/session/${session.sessionId}/finale`} className="finale-link">{t("生成结算故事")}</Link>
+                <Link to="/" className="muted-copy">{t("再开一局")}</Link>
               </div>
             )}
           </form>
@@ -466,7 +467,7 @@ export function GamePage() {
         <aside className="sidebar route-rail">
           <Card className="section-surface">
             <CardHeader className="panel-header">
-              <p className="panel-kicker">当前位置</p>
+              <p className="panel-kicker">{t("当前位置")}</p>
               <h2>{getLocationLabel(session, session.player.locationId)}</h2>
             </CardHeader>
             <CardContent>
@@ -475,8 +476,8 @@ export function GamePage() {
           </Card>
           <Card className="section-surface scene-environment-panel">
             <CardHeader className="panel-header">
-              <p className="panel-kicker">现场动态</p>
-              <h2>同场景可见</h2>
+              <p className="panel-kicker">{t("现场动态")}</p>
+              <h2>{t("同场景可见")}</h2>
             </CardHeader>
             <CardContent>
               <ol className="scene-environment-list">
@@ -489,15 +490,15 @@ export function GamePage() {
                     <p>{entry.summary}</p>
                   </li>
                 )) : (
-                  <li className="muted-copy">这个场景暂时没有新的可见变化。</li>
+                  <li className="muted-copy">{t("这个场景暂时没有新的可见变化。")}</li>
                 )}
               </ol>
             </CardContent>
           </Card>
           <Card className="section-surface">
             <CardHeader className="panel-header">
-              <p className="panel-kicker">本回合顺序</p>
-              <h2>投骰决定先后</h2>
+              <p className="panel-kicker">{t("本回合顺序")}</p>
+              <h2>{t("投骰决定先后")}</h2>
             </CardHeader>
             <CardContent>
               <ol className="turn-order-list">
@@ -513,7 +514,7 @@ export function GamePage() {
           </Card>
           <Card className="section-surface">
             <CardHeader className="panel-header">
-              <p className="panel-kicker">可用行动</p>
+              <p className="panel-kicker">{t("可用行动")}</p>
             </CardHeader>
             <CardContent className="writer-stage">
               <div className="suggestion-list">
@@ -522,21 +523,21 @@ export function GamePage() {
                   return (
                     <Button key={hint} type="button" className="save-item" variant="secondary" onClick={() => submitSuggestedCommand(hint)} isDisabled={sending || session.phase !== 'active'}>
                       <span>{hint}</span>
-                      <span className="ap-cost">{cost > 0 ? `${cost} AP` : '免费'}</span>
+                      <span className="ap-cost">{cost > 0 ? `${cost} AP` : t("免费")}</span>
                     </Button>
                   );
                 })}
               </div>
               {session.phase === 'active' && playerAp > 0 ? (
                 <Button type="button" variant="outline" onClick={handleEndRound} isDisabled={sending}>
-                  结束当前回合
+                  {t("结束当前回合")}
                 </Button>
               ) : null}
             </CardContent>
           </Card>
           <Card className="section-surface">
             <CardHeader className="panel-header">
-              <p className="panel-kicker">已探索</p>
+              <p className="panel-kicker">{t("已探索")}</p>
             </CardHeader>
             <CardContent>
               <ul className="item-list">

@@ -1,8 +1,10 @@
-import { FormEvent, useEffect, useState } from 'react';
+import {ApiResponseError, requestCompletion} from '../lib/api';
+import { FormEvent, useRef, useEffect, useState } from 'react';
 import { Button, Input } from '@heroui/react';
+import {t,language,setLanguage,useLanguage} from '../lib/i18n';
 import { useLocation } from 'react-router-dom';
 import {
-  clearLlmSettings,
+  clearLlmSettings, lastStatus, STATUS_KEY,
   getDefaultLlmSettings,
   normalizeLlmSettings,
   readLlmSettings,
@@ -11,35 +13,71 @@ import {
 } from '../lib/llm-settings';
 
 export function ApiKeySettings() {
+  useLanguage();
   const location = useLocation();
   const [open, setOpen] = useState(false);
   const [settings, setSettings] = useState<ClientLlmSettings>(() => readLlmSettings());
   const [draft, setDraft] = useState<ClientLlmSettings>(() => readLlmSettings());
-  const hasKey = Boolean(settings.apiKey);
+  const [status,setStatus]=useState<'idle'|'testing'|'ready'|'failed'>(lastStatus);
+  const [failure,setFailure]=useState('');
+  const check=useRef<AbortController|null>(null);
+  const dirty=JSON.stringify(normalizeLlmSettings(draft))!==JSON.stringify(settings);
+  const state=dirty?'idle':status;
+  const label=!draft.apiKey.trim()?t('未填写'):state==='ready'?t('可用'):state==='failed'?t('验证失败'):state==='testing'?t('验证中'):t('待验证');
   const showGmButton = /^\/session\/[^/]+$/.test(location.pathname);
 
   useEffect(() => {
-    function syncSettings() {
+    function syncSettings(event:Event) {
+      if (event.type===STATUS_KEY || (event instanceof StorageEvent && event.key===STATUS_KEY)) {
+        setStatus(lastStatus());
+        setFailure('');
+        return;
+      }
+      if (event instanceof StorageEvent && event.key && event.key!=='wax-museum.llm-settings') return;
+      check.current?.abort();
+      setStatus('idle');
+      setFailure('');
       const next = readLlmSettings();
       setSettings(next);
       setDraft(next);
     }
 
+    function show() { setOpen(true);window.scrollTo(0,0); }
+    function escape(e:KeyboardEvent) { if (e.key==='Escape') {setDraft(readLlmSettings());setOpen(false);} }
+    window.addEventListener('wax:open-settings',show);
+    window.addEventListener('keydown',escape);
+    window.addEventListener(STATUS_KEY,syncSettings);
     window.addEventListener('storage', syncSettings);
     window.addEventListener('wax-museum:llm-settings', syncSettings);
     return () => {
+      check.current?.abort();
+      window.removeEventListener('wax:open-settings',show);
+      window.removeEventListener('keydown',escape);
+      window.removeEventListener(STATUS_KEY,syncSettings);
       window.removeEventListener('storage', syncSettings);
       window.removeEventListener('wax-museum:llm-settings', syncSettings);
     };
   }, []);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const normalized = normalizeLlmSettings(draft);
     saveLlmSettings(normalized);
     setSettings(normalized);
     setDraft(normalized);
-    setOpen(false);
+    const controller=new AbortController();
+    check.current=controller;
+    setStatus('testing');
+    try {
+      const response=await requestCompletion(normalized,'Reply with OK only.','ping',language(),
+        AbortSignal.any([controller.signal,AbortSignal.timeout(30000)]));
+      if (!response.trim()) throw new Error();
+      if (!controller.signal.aborted) setStatus('ready');
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      setStatus('failed');
+      setFailure(error instanceof ApiResponseError?error.message:t('无法连接，请检查地址、网络和跨域设置。'));
+    }
   }
 
   function handleClear() {
@@ -53,7 +91,6 @@ export function ApiKeySettings() {
     window.dispatchEvent(new CustomEvent('wax-museum:open-gm'));
   }
 
-  if (!/^\/(classic|create\/draft|session)(\/|$)/.test(location.pathname)) return null;
   return (
     <div className="api-key-dock">
       <div className="top-link-row">
@@ -65,15 +102,20 @@ export function ApiKeySettings() {
         >
           GitHub
         </a>
+        <select aria-label={t("语言")} className="language" value={language()} onChange={e=>setLanguage(e.target.value)}>
+          <option value="zh-CN">简体中文</option>
+          <option value="zh-TW">繁體中文</option>
+          <option value="en">English</option>
+        </select>
         <Button
           type="button"
           size="sm"
-          variant={hasKey ? 'primary' : 'secondary'}
+          variant='secondary'
           className="api-key-trigger"
-          onClick={() => setOpen((current) => !current)}
+          onClick={() => {setDraft(settings);setOpen(!open);}}
           aria-expanded={open}
         >
-          {hasKey ? 'API Key 已启用' : '填写 API Key'}
+          LLM API <span role="status" className={'llm-state '+state}>{label}</span>
         </Button>
         {showGmButton ? (
           <Button
@@ -89,11 +131,11 @@ export function ApiKeySettings() {
       </div>
 
       {open ? (
-        <div className="api-key-popover" role="dialog" aria-label="LLM API 设置">
+        <div className="api-key-popover" role="dialog" aria-label={t("LLM API 设置")}>
           <form className="api-key-form" onSubmit={handleSubmit}>
             <div className="panel-header">
-              <p className="panel-kicker">LLM 测试配置</p>
-              <h2>使用你自己的密钥</h2>
+              <p className="panel-kicker">{t("OpenAI 兼容接口")}</p>
+              <h2>{t("使用你自己的密钥")}</h2>
             </div>
             <label className="field-stack">
               <span className="field-label">API Key</span>
@@ -108,9 +150,9 @@ export function ApiKeySettings() {
               />
             </label>
             <label className="field-stack">
-              <span className="field-label">模型</span>
+              <span className="field-label">{t("模型")}</span>
               <Input
-                aria-label="模型"
+                aria-label={t("模型")}
                 value={draft.model}
                 onChange={(event) => setDraft((current) => ({ ...current, model: event.target.value }))}
                 placeholder="gpt-4o-mini"
@@ -127,13 +169,16 @@ export function ApiKeySettings() {
                 variant="secondary"
               />
             </label>
-            <p className="select-hint">密钥只保存在当前浏览器。浏览器会直接调用你填写的模型服务；失败时使用本地兜底内容。</p>
+            <p className="select-hint">{t("密钥明文保存在此浏览器。单机游戏直接请求你填写的服务，需支持跨域。请仅使用可信地址，公共设备用完后清除。")}</p>
+            <small>{t('发送一次简短请求，可能产生少量费用。')}</small>
+            {state==='failed' && failure && <p role="alert" className="error-copy">{failure}</p>}
             <div className="api-key-actions">
-              <Button type="submit" variant="primary" isDisabled={!draft.apiKey.trim()}>
-                保存
+              <Button type="submit" variant="primary" isDisabled={!draft.apiKey.trim() || state==='testing'}>
+                {t("保存并验证")}
               </Button>
+              <Button type="button" variant="outline" onClick={()=>{setDraft(settings);setOpen(false);}}>{t("关闭")}</Button>
               <Button type="button" variant="outline" onClick={handleClear}>
-                清除
+                {t("清除")}
               </Button>
             </div>
           </form>

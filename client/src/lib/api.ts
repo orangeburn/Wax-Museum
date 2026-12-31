@@ -1,3 +1,5 @@
+import {recordStatus} from './llm-settings';
+import { language,t } from './i18n';
 import {
   ARCHETYPES,
   ITEM_LIBRARY,
@@ -362,13 +364,34 @@ function readJson<T>(key: string, fallback: T): T {
   }
 }
 
-async function requestLlmObject<T>(systemPrompt: string, payload: unknown): Promise<T> {
+export async function requestLlmObject<T>(systemPrompt: string, payload: unknown, locale=language()): Promise<T> {
   const settings = readLlmSettings();
   if (!settings.apiKey) {
-    throw new ApiResponseError('请先在右上角填写 API Key。');
+    throw new ApiResponseError(t('请先在右上角填写 API Key。'));
   }
 
-  const response = await fetch(`${settings.baseUrl}/chat/completions`, {
+  return parseJsonContent(await requestCompletion(settings,systemPrompt,payload,locale)) as T;
+}
+
+export async function requestCompletion(settings:ReturnType<typeof readLlmSettings>,systemPrompt:string,payload:unknown,locale=language(),signal?:AbortSignal) {
+  try {
+    const result=await sendCompletion(settings,systemPrompt,payload,locale,signal);
+    if (!signal?.aborted) recordStatus(settings,'ready');
+    return result;
+  } catch(error) {
+    if (!signal?.aborted) recordStatus(settings,'failed');
+    if (error instanceof ApiResponseError) throw error;
+    throw new ApiResponseError(t('无法连接，请检查地址、网络和跨域设置。'));
+  }
+}
+
+async function sendCompletion(settings:ReturnType<typeof readLlmSettings>,systemPrompt:string,payload:unknown,locale:ReturnType<typeof language>,signal?:AbortSignal) {
+  const url = new URL(settings.baseUrl + '/chat/completions');
+  if (url.protocol!=='https:' && !(url.protocol==='http:' && ['localhost','127.0.0.1','[::1]'].includes(url.hostname))) {
+    throw new ApiResponseError(t('请使用 HTTPS 或本机模型地址。'));
+  }
+  const response = await fetch(url.href, {
+    redirect:'error', credentials:'omit', signal:signal ?? AbortSignal.timeout(180000),
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -377,22 +400,22 @@ async function requestLlmObject<T>(systemPrompt: string, payload: unknown): Prom
     body: JSON.stringify({
       model: settings.model,
       messages: [
-        { role: 'system', content: systemPrompt },
+        { role: 'system', content: systemPrompt + (locale==='zh-CN'?'':locale==='en'?' Use English for all prose, overriding earlier language instructions. Preserve JSON keys and enum values.':' 所有文案請使用繁體中文，保留 JSON 欄位和列舉值。') },
         { role: 'user', content: JSON.stringify(payload) }
       ]
     })
   });
 
   if (!response.ok) {
-    throw new ApiResponseError(`上游接口返回 ${response.status}`);
+    throw new ApiResponseError(t("模型请求失败")+" · HTTP "+response.status);
   }
 
   const data = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
   const content = data.choices?.[0]?.message?.content;
-  if (!content) {
-    throw new ApiResponseError('上游接口没有返回内容。');
+  if (typeof content!=='string' || !content.trim()) {
+    throw new ApiResponseError(t('模型没有返回内容。'));
   }
-  return parseJsonContent(content) as T;
+  return content;
 }
 
 function parseJsonContent(content: string) {

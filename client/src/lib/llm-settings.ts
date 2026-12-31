@@ -44,6 +44,7 @@ export function saveLlmSettings(settings: ClientLlmSettings) {
     return;
   }
 
+  window.localStorage.removeItem(STATUS_KEY);
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(normalizeLlmSettings(settings)));
   window.dispatchEvent(new Event('wax-museum:llm-settings'));
 }
@@ -53,6 +54,7 @@ export function clearLlmSettings() {
     return;
   }
 
+  window.localStorage.removeItem(STATUS_KEY);
   window.localStorage.removeItem(STORAGE_KEY);
   window.dispatchEvent(new Event('wax-museum:llm-settings'));
 }
@@ -68,4 +70,16 @@ export function normalizeLlmSettings(settings: ClientLlmSettings): ClientLlmSett
 
 export function hasClientLlmApiKey() {
   return Boolean(readLlmSettings().apiKey);
+}
+
+export const STATUS_KEY='wax-museum.llm-status';
+export function lastStatus() {
+  const value=localStorage.getItem(STATUS_KEY);
+  return value==='ready'||value==='failed'?value:'idle';
+}
+
+export function recordStatus(settings:ClientLlmSettings,status:'ready'|'failed') {
+  if (JSON.stringify(readLlmSettings())!==JSON.stringify(settings)) return;
+  localStorage.setItem(STATUS_KEY,status);
+  window.dispatchEvent(new Event(STATUS_KEY));
 }
