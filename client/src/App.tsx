@@ -5,12 +5,15 @@ import { DraftPage } from './pages/DraftPage';
 import { GamePage } from './pages/GamePage';
 import { FinalePage } from './pages/FinalePage';
 import { ApiKeySettings } from './components/ApiKeySettings';
+import { RoomPage } from './pages/RoomPage';
 
 export function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<HomePage />} />
       <Route path="/create" element={<CreatePage />} />
+      <Route path="/classic" element={<CreatePage classic />} />
+      <Route path="/room/:id" element={<RoomPage />} />
       <Route path="/create/draft" element={<DraftPage />} />
       <Route path="/session/:sessionId" element={<GamePage />} />
       <Route path="/session/:sessionId/finale" element={<FinalePage />} />

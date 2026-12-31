@@ -1240,3 +1240,28 @@ p {
     justify-content: flex-start;
   }
 }
+
+.room, .room header, .room section, .room aside {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.room { max-width: 68rem; line-height: 1.8; }
+.room header { padding-block: 1.25rem; }
+.room h1 { font-size: clamp(2rem, 5vw, 3.25rem); line-height: 1.2; }
+.room h2 { font-size: 1.15rem; font-weight: 600; }
+.room strong, .room summary { color: #e2c58e; }
+.room section { background: rgba(15, 13, 17, .83); border-radius: 1rem; }
+.room .eyebrow { text-align: left; }
+.room button, .room summary { cursor: pointer; }
+.room button:disabled { cursor: default; }
+.room details p { margin-top: 1rem; }
+.room-cast, .room-grid { display: grid; gap: 1rem; align-items: start; }
+.room-cast { grid-template-columns: repeat(auto-fit,minmax(min(15rem,100%),1fr)); }
+.room-grid { grid-template-columns: minmax(0,2fr) minmax(0,3fr); }
+@media (max-width: 720px) {
+  .room-grid { grid-template-columns: 1fr; }
+  .room-grid aside { order: 2; }
+}

@@ -8,4 +8,5 @@ client/dist/
 server/dist/
 shared/dist/
 server/data/saves/*.json
+server/data/saves/rooms/
 !server/data/saves/.gitkeep

@@ -29,11 +29,11 @@ export function readLlmSettings(): ClientLlmSettings {
 
   try {
     const parsed = JSON.parse(raw) as Partial<ClientLlmSettings>;
-    return {
-      apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey : '',
+    return normalizeLlmSettings({
+      apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey : defaults.apiKey,
       model: typeof parsed.model === 'string' && parsed.model.trim() ? parsed.model.trim() : defaults.model,
       baseUrl: typeof parsed.baseUrl === 'string' && parsed.baseUrl.trim() ? parsed.baseUrl.trim() : defaults.baseUrl
-    };
+    });
   } catch {
     return defaults;
   }

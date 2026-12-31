@@ -53,6 +53,7 @@ export function ApiKeySettings() {
     window.dispatchEvent(new CustomEvent('wax-museum:open-gm'));
   }
 
+  if (!/^\/(classic|create\/draft|session)(\/|$)/.test(location.pathname)) return null;
   return (
     <div className="api-key-dock">
       <div className="top-link-row">

@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react';
 import { Button, Card, CardContent, CardHeader, Chip, Skeleton } from '@heroui/react';
 import { useNavigate } from 'react-router-dom';
 import { listSaves } from '../lib/api';
+import { savedRooms } from '../lib/rooms';
 
 export function HomePage() {
   const [saves, setSaves] = useState<Array<Awaited<ReturnType<typeof listSaves>>[number]>>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
+  const rooms = savedRooms();
 
   useEffect(() => {
     listSaves()
@@ -25,11 +27,12 @@ export function HomePage() {
         <div className="hero-copy">
           <p className="eyebrow">叙事沙盒</p>
           <h1>蜡像馆</h1>
-          <p className="hero-subtitle">这里的每个人都有秘密，每一步都有代价。你写下设定，系统补完剧本与角色，再把你扔进现场。</p>
+          <p className="hero-subtitle">这里的每个人都有秘密，每一步都有代价。写下世界设定，邀请朋友选角，空位由 AI 接手。</p>
           <div className="hero-actions">
             <Button size="lg" variant="primary" onClick={() => navigate('/create')}>
               开始新局
             </Button>
+            <Button variant="outline" onClick={() => navigate('/classic')}>旧版单机</Button>
           </div>
         </div>
       </section>
@@ -37,7 +40,7 @@ export function HomePage() {
       <section className="start-grid">
         <Card className="save-column section-surface">
           <CardHeader className="panel-header">
-            <p className="panel-kicker">本地存档</p>
+            <p className="panel-kicker">这台设备上的房间与旧版存档</p>
             <h2>继续旧局</h2>
           </CardHeader>
           {loading ? (
@@ -47,7 +50,8 @@ export function HomePage() {
             </CardContent>
           ) : null}
           {error ? <p className="error-copy">{error}</p> : null}
-          {!loading && saves.length === 0 ? (
+          {rooms.map(room=><Button key={room.id} variant="secondary" onClick={()=>navigate('/room/'+room.id)}>{room.title} · 进入房间</Button>)}
+          {!loading && !rooms.length && saves.length === 0 ? (
             <div className="empty-state">
               <p>还没有存档。创建第一局后会出现在这里。</p>
             </div>

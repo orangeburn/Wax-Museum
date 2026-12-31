@@ -1,3 +1,4 @@
+import { roundPoints, rollTwoDice, skillCheck } from './checks.js';
 import {
   ARCHETYPES,
   CUSTOM_TAG_WHITELIST,
@@ -432,12 +433,7 @@ function getPlayerActionPointCost(session: GameSession, actionType: ActionType) 
 }
 
 function getPlayerRoundActionPoints(session: GameSession) {
-  const average = (session.player.stats.physique + session.player.stats.mind + session.player.stats.empathy) / 3;
-  let ap = average >= 4 ? 4 : average <= 2 ? 2 : 3;
-  if (session.player.hp <= 1) ap -= 1;
-  if (session.player.san <= 1) ap -= 1;
-  if (session.world.danger >= 6) ap -= 1;
-  return clamp(ap, 2, 4);
+  return roundPoints(session.player.stats, session.player.hp, session.player.san, session.world.danger);
 }
 
 function getNpcPseudoStats(npc: StoryNpc) {
@@ -488,12 +484,6 @@ function refreshRoundActionPoints(session: GameSession) {
     npcActionPoints[npc.id] = getNpcRoundActionPoints(npc);
   });
   session.world.npcActionPoints = npcActionPoints;
-}
-
-function rollTwoDice(randomSource: () => number) {
-  const dieA = Math.floor(randomSource() * 6) + 1;
-  const dieB = Math.floor(randomSource() * 6) + 1;
-  return dieA + dieB;
 }
 
 function buildTurnOrder(session: GameSession, randomSource: () => number): TurnOrderEntry[] {
@@ -2710,10 +2700,8 @@ function runSkillCheck(
   randomSource: () => number,
   situationalBonus = 0
 ) {
-  const roll = Math.floor(randomSource() * 100);
-  const score = session.player.stats[skill] * 15 + getTagBonus(session.player.tags, skill, actionType) + situationalBonus - session.world.danger * 5 + roll;
-  const tier = score >= difficulty ? 'success' : score >= difficulty - 15 ? 'cost' : 'fail';
-  return { tier, skill, difficulty, roll, score } as const;
+  return skillCheck(session.player.stats, skill, difficulty,
+    getTagBonus(session.player.tags, skill, actionType) + situationalBonus, session.world.danger, randomSource);
 }
 
 function getTagBonus(tags: TagId[], skill: SkillKey, actionType: ActionType) {
