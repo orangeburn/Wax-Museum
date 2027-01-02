@@ -9,6 +9,7 @@
     "client"
   ],
   "scripts": {
+    "test:friends": "npm run build --workspace client && node tests/friends.mjs",
     "local": "npm run build && node server/dist/index.js --local",
     "dev": "concurrently -k -n SHARED,SERVER,CLIENT -c yellow,green,blue \"npm run dev --workspace shared\" \"npm run dev --workspace server\" \"npm run dev --workspace client\"",
     "build": "npm run build --workspace shared && npm run build --workspace server && npm run build --workspace client",
@@ -28,6 +29,7 @@
     "@vitejs/plugin-react": "^4.3.4",
     "concurrently": "^9.1.2",
     "jsdom": "^26.0.0",
+    "playwright": "^1.66.1",
     "supertest": "^7.1.0",
     "tsx": "^4.19.3",
     "typescript": "^5.8.2",
