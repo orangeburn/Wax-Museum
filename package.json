@@ -10,6 +10,7 @@
   ],
   "scripts": {
     "test:friends": "npm run build --workspace client && node tests/friends.mjs",
+    "test:failover": "node tests/friends.mjs --failover",
     "local": "npm run build && node server/dist/index.js --local",
     "dev": "concurrently -k -n SHARED,SERVER,CLIENT -c yellow,green,blue \"npm run dev --workspace shared\" \"npm run dev --workspace server\" \"npm run dev --workspace client\"",
     "build": "npm run build --workspace shared && npm run build --workspace server && npm run build --workspace client",

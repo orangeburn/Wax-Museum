@@ -1,10 +1,28 @@
 import {afterEach,expect,it,vi} from 'vitest';
 import {guestCommand} from './peer-room';
+import {createFriendId,friendWire} from './friend-wire';
 import {soloGame,soloPrefix} from './solo';
 
 afterEach(()=>{
   localStorage.clear();
   vi.restoreAllMocks();
+});
+
+it('binds encrypted views to one guest and rejects tampering, impersonation and replay',()=>{
+  const id=createFriendId();
+  const host=friendWire(id,true)!, guest=friendWire(id,false)!, other=friendWire(id,false)!;
+  const hello=guest.seal({token:'private-seat'});
+  expect(JSON.stringify(hello)).not.toContain('private-seat');
+  expect(host.read(hello)?.data.token).toBe('private-seat');
+  expect(host.read(hello)).toBeUndefined();
+  const reply=host.seal({secret:'hidden'},hello.from);
+  expect(other.read(reply)).toBeUndefined();
+  expect(other.read({...reply,to:other.seal('hi').from})).toBeUndefined();
+  expect(guest.read(other.seal('fake',hello.from))).toBeUndefined();
+  expect(guest.read({...reply,nonce:'0'.repeat(48)})).toBeUndefined();
+  expect(guest.read(reply)?.data.secret).toBe('hidden');
+  expect(guest.read(reply)).toBeUndefined();
+  expect(friendWire('p2p-'+crypto.randomUUID(),false)).toBeUndefined();
 });
 
 it('limits guest commands to player inputs',()=>{

@@ -1,7 +1,27 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { chromium } from 'playwright';
-import { preview } from 'vite';
+import { build,loadEnv,preview } from 'vite';
+import {network} from './friend-network.mjs';
+
+const live=process.argv.includes('--live');
+const fixture=process.argv.includes('--failover');
+const direct=process.argv.includes('--direct');
+if (live) {
+  const env=loadEnv('production','client','VITE_SUPABASE_');
+  assert.ok(/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(env.VITE_SUPABASE_URL),'Missing Supabase URL');
+  assert.ok(/^sb_publishable_[\w-]+$/.test(env.VITE_SUPABASE_PUBLISHABLE_KEY),'Missing publishable key');
+}
+if (direct) {
+  process.env.VITE_SUPABASE_URL='';
+  process.env.VITE_SUPABASE_PUBLISHABLE_KEY='';
+}
+if (fixture) {
+  process.env.VITE_SUPABASE_URL='https://fixture.supabase.co';
+  process.env.VITE_SUPABASE_PUBLISHABLE_KEY='sb_publishable_fixture';
+}
+const outDir=fixture||live||direct?'node_modules/.vite/network-test':'dist';
+if (fixture||live||direct) await build({root:'client',build:{outDir},logLevel:'error'});
 
 const world = {
   title:'极夜', opening:'日落', objective:'守住北站', laws:['没有魔法'],
@@ -20,12 +40,13 @@ async function layout(page) {
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth), 'horizontal overflow at '+page.url());
 }
 
-async function play(browser,origin,locale,heading) {
+async function play(browser,origin,locale,heading,mode) {
   const host = await browser.newPage();
   const guest = await browser.newPage({viewport:{width:360,height:760},isMobile:true,hasTouch:true});
   const errors = [];
   const pages = [host,guest];
   try {
+    const net=mode && await network(host,guest,mode);
     for (const page of pages) {
       page.setDefaultTimeout(15000);
       page.on('pageerror',e=>errors.push(e.message));
@@ -39,8 +60,12 @@ async function play(browser,origin,locale,heading) {
       },{locale,host:page===host,origin});
     }
     let calls=0;
-    await host.route('**/mock/chat/completions',route=>{
+    await host.route('**/mock/chat/completions',async route=>{
       const content=JSON.stringify(calls++===0?world:ruling);
+      if (mode==='cut' && calls===2) {
+        await net.cut();
+        await new Promise(resolve=>setTimeout(resolve,1200));
+      }
       return route.fulfill({json:{choices:[{message:{content}}]}});
     });
     await host.goto(origin+'/create');
@@ -91,16 +116,24 @@ async function play(browser,origin,locale,heading) {
     await guest.reload();
     await guest.locator('.story').getByText('发现暗门').waitFor();
     assert.equal(await guest.evaluate(()=>localStorage.getItem('wax-museum.llm-settings')),null);
-    await host.goto('about:blank');
-    await guest.getByRole('alert').waitFor({timeout:40000});
-    await host.goto(invite);
-    await guest.getByRole('alert').waitFor({state:'hidden',timeout:45000});
-    await guest.locator('.story').getByText('发现暗门').waitFor();
+    if (!mode || mode==='blocked') {
+      await host.goto('about:blank');
+      await guest.getByRole('alert').waitFor({timeout:40000});
+      await host.goto(invite);
+      await guest.getByRole('alert').waitFor({state:'hidden',timeout:45000});
+      await guest.locator('.story').getByText('发现暗门').waitFor();
+    }
+    // Passing may start a new round where the same player wins initiative again.
+    const save='wax.solo.'+new URL(invite).pathname.split('/').pop();
+    const revision=await host.evaluate(k=>JSON.parse(localStorage.getItem(k)).revision,save);
     await guest.locator('.chronicle footer .line').click();
-    await host.locator('.chronicle footer .gold').waitFor();
+    await host.waitForFunction(([k,v])=>JSON.parse(localStorage.getItem(k)).revision===v+1,[save,revision]);
+    await guest.waitForFunction(()=>!document.querySelector('.chronicle footer .line:disabled, [role=alert]'));
     await layout(guest);
+    assert.equal(calls,2);
+    net?.check();
     assert.deepEqual(errors,[]);
-    console.log(locale,'passed');
+    console.log(mode||locale,'passed');
   } catch(e) {
     for (const page of pages) console.error((await page.locator('body').innerText()).slice(-350));
     console.error(errors);
@@ -111,12 +144,13 @@ async function play(browser,origin,locale,heading) {
 }
 
 const channel=process.env.PW_CHANNEL || (existsSync(chromium.executablePath()) ? 'chromium' : 'chrome');
-const browser=await chromium.launch({channel});
+const browser=await chromium.launch({channel,args:fixture||direct?['--disable-features=WebRtcHideLocalIpsWithMdns']:[]});
 try {
-  const server=await preview({root:'client',configFile:false,preview:{host:'127.0.0.1',port:0}});
+  const server=await preview({root:'client',build:{outDir},configFile:false,preview:{host:'127.0.0.1',port:0}});
   try {
     const origin='http://127.0.0.1:'+server.httpServer.address().port;
-    for (const [locale,heading] of [['zh-CN','加入好友房间'],['zh-TW','加入好友房間'],['en','Join a friend’s game']])
-      await play(browser,origin,locale,heading);
+    const locales=[['zh-CN','加入好友房间'],['zh-TW','加入好友房間'],['en','Join a friend’s game']];
+    const modes=live?['live']:direct?['direct','direct','direct']:fixture?['cut','timeout','down','blocked']:[undefined,undefined,undefined];
+    for (const [i,mode] of modes.entries()) await play(browser,origin,...locales[i%3],mode);
   } finally { await server.close(); }
 } finally { await browser.close(); }

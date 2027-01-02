@@ -10,12 +10,14 @@
   "dependencies": {
     "@heroui/react": "^3.0.3",
     "@heroui/theme": "^2.4.26",
+    "@supabase/realtime-js": "^2.121.0",
     "@tailwindcss/vite": "^4.2.4",
     "@wax-museum/shared": "*",
     "peerjs": "^1.5.5",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-router-dom": "^7.4.0",
-    "tailwindcss": "^4.2.4"
+    "tailwindcss": "^4.2.4",
+    "tweetnacl": "^1.0.3"
   }
 }

@@ -1,0 +1,35 @@
+name: Friends Realtime health
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/realtime.yml'
+      - 'client/.env.production'
+  workflow_dispatch:
+  schedule:
+    - cron: '23 5 */3 * *'
+permissions:
+  contents: read
+concurrency:
+  group: friends-realtime
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund --replace-registry-host=always
+      - run: npm run build --workspace shared
+      - run: npx playwright install --with-deps chromium
+      - name: Join, exchange encrypted views and actions, reconnect and confirm
+        timeout-minutes: 2
+        run: node tests/friends.mjs --live
+      - if: failure()
+        run: echo "::error::Friends relay health check failed. Check project availability, public Broadcast access and client configuration."

@@ -1,3 +1,4 @@
+import {createFriendId} from './friend-wire';
 import {t} from './i18n';
 import {minutesPerRound} from '@wax-museum/shared';
 import type {RoomSetup,RoomView} from '@wax-museum/shared';
@@ -32,7 +33,7 @@ async function runSoloGame(id:string, body?:RoomSetup|Command, guest?:Guest):Pro
       'writer',friends?{...body,roundCount:limit}:{...body,roundCount:undefined,durationMinutes:limit && limit*minutesPerRound});
     verify(world);
     if (world.cast.length!==body.playerCount) throw new Error(t("编剧生成的角色数不符，请重新生成"));
-    room={id:(friends?'p2p-':'solo-')+crypto.randomUUID(),host:'local',locale,revision:0,phase:'lobby',
+    room={id:friends?createFriendId():'solo-'+crypto.randomUUID(),host:'local',locale,revision:0,phase:'lobby',
       mode:body.storyGameMode,limit,round:1,world,events:[],seats:[]};
   } else {
     if (!snapshot) throw new Error(t("此浏览器中没有这个存档。"));
