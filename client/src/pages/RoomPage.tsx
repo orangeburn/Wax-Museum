@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
 import type { RoomView } from '@wax-museum/shared';
+import {connectRoom,identity,join} from '../lib/peer-room';
 import { roomRequest } from '../lib/rooms';
 
 function Gauge({label,value,max,tone}:{label:string;value?:number;max:number;tone:string}) {
@@ -34,6 +35,10 @@ export function RoomPage() {
 }
 
 function Room({id}:{id:string}) {
+  const friends=id.startsWith('p2p-');
+  const [user,setUser]=useState(()=>friends?identity(id):null);
+  const [name,setName]=useState('');
+  const session=useRef<ReturnType<typeof connectRoom> | undefined>(undefined);
   const [room,setRoom]=useState<RoomView>();
   const [line,setLine]=useState('');
   const [intent,setIntent]=useState('');
@@ -52,7 +57,12 @@ function Room({id}:{id:string}) {
     setRoom(old=>old && old.revision>next.revision?old:next);
   }
   useEffect(()=>{
-    if (room?.phase==='ended') return;
+    if (!user) return;
+    const connection=session.current=connectRoom(id,user,accept,setOffline);
+    return ()=>connection.close();
+  },[id,user]);
+  useEffect(()=>{
+    if (friends || room?.phase==='ended') return;
     let stopped=false;
     let timer:number;
     async function refresh() {
@@ -72,7 +82,8 @@ function Room({id}:{id:string}) {
     setError('');
     try {
       const signal=controller && solo ? AbortSignal.any([controller.signal,AbortSignal.timeout(180000)]) : undefined;
-      const next=await roomRequest(id,{type,revision:room.revision,id:seat,endTurn,signal,intent:type==='say'?line:type==='turn' && active?.human?intent:''});
+      const command={type,revision:room.revision,id:seat,endTurn,signal,intent:type==='say'?line:type==='turn' && active?.human?intent:''};
+      const next=await (friends?session.current!.send(command):roomRequest(id,command));
       accept(next);
       if (type==='say') {setLine('');setTalk(false);}
       if ((type==='turn' && active?.human) || type==='pass') { setIntent(''); setEndTurn(false); }
@@ -91,7 +102,7 @@ function Room({id}:{id:string}) {
 
   const clock=room?.clock;
   const waiting=room?.phase==='playing' && (clock?.responding || active?.human===false);
-  const automatic=waiting && room?.host && !self?.out;
+  const automatic=waiting && room?.host && (friends || !self?.out);
   useEffect(()=>{
     if (!automatic || paused || busy || error || offline) return;
     const timer=window.setTimeout(()=>{
@@ -112,17 +123,23 @@ function Room({id}:{id:string}) {
       {room && <span className="caption">{lobby?t("入场选角"):room.ending?t("终局"):clock?t("剩余")+' '+clock.remaining+' '+t("分钟"):t("回合")+' '+room.round+(room.limit?' / '+room.limit:'')}　·　{({puzzle:t("解谜"),survival:t("生存"),versus:t("对抗")})[room.mode]}</span>}
     </header>
     {offline && <p role="alert">{offline}</p>}
-    {!room && !offline && <p>{t("正在读取故事…")}</p>}
+    {friends && !user && <form className="paper" onSubmit={e=>{e.preventDefault();if(name.trim()) setUser(join(id,name));}}>
+      <h1>{t("加入好友房间")}</h1>
+      <p>{t("房主可查看完整剧情并负责推演。请只加入信任的房间，无需 API Key。")}</p>
+      <label>{t("昵称")}<textarea required rows={1} maxLength={24} value={name} onChange={e=>setName(e.target.value)}/></label>
+      <button className="gold" disabled={!name.trim()}>{t("加入房间")}</button>
+    </form>}
+    {!friends && !room && !offline && <p>{t("正在读取故事…")}</p>}
     {room && <>
       <h1>{room.title}</h1>
       {(lobby || !me) && <p>{room.opening}</p>}
       <p className="objective">{room.objective}</p>
       {lobby && <section className="paper">
         <h2>{t("选择身份")}</h2>
-        <small>{solo?t("你扮演一名角色，其余角色由 AI 接手。"):local?t("本机房间可用另一浏览器或隐私窗口加入。"):t("将邀请链接发给朋友，开局前选好身份。")}</small>
+        <small>{solo?t("你扮演一名角色，其余角色由 AI 接手。"):local && !friends?t("本机房间可用另一浏览器或隐私窗口加入。"):t("将邀请链接发给朋友，开局前选好身份。")}</small>
         <div className="dossiers">{room.cast.map((a,i)=>
           <button key={a.id} aria-pressed={self===a} disabled={busy||a.human} onClick={()=>send('seat',a.id)}>
-            <span className="caption">{t("档案 0")}{i+1}　/　{self===a?t("已选 · 你"):a.human?t("已有人选"):t("可选")}</span>
+            <span className="caption">{t("档案 0")}{i+1}　/　{self===a?t("已选 · 你"):a.human?(a.nickname || (friends?t("房主"):t("已有人选"))):t("可选")}</span>
             <b>{a.name}</b>{a.identity}
             {a.stats && <small>{a.trait}　<br/>{t("体魄")} {a.stats.physique}　{t("心智")} {a.stats.mind}　{t("感性")} {a.stats.empathy}</small>}
           </button>)}</div>
@@ -153,7 +170,7 @@ function Room({id}:{id:string}) {
             <div className="caption divider">{t("随身物品")}</div>{me.inventory.join('、') || t("无")}
             <div className="caption divider">{clock?t("人物"):t("行动顺序")}</div>
             {room.cast.map(a=><div key={a.id} className={a===active?'current':''}>
-              {a===active?'▸ ':''}{a.name} · {a.out?t("已出局"):a===self?t("你"):a.human?t("玩家"):'AI'}
+              {a===active?'▸ ':''}{a.name} · {a.out?t("已出局"):a===self?t("你"):a.human?(a.nickname || (friends?t("房主"):t("玩家"))):'AI'}
               {!clock && !a.out && a.ap!==undefined && <small>{t("先攻")} {a.initiative ?? t("末位")}　{t("行动点")} {a.ap}</small>}
             </div>)}
           </aside>
@@ -202,8 +219,8 @@ function Room({id}:{id:string}) {
                 <textarea aria-label={t("自然语言行动")} placeholder={t("写下你想做的事，或想隐瞒的意图…")} rows={3} maxLength={1600} disabled={busy} value={intent} onChange={e=>setIntent(e.target.value)}/>
                 {!clock && room.mode!=='versus' && (self?.ap ?? 0)>1 && <label><input type="checkbox" checked={endTurn} disabled={busy} onChange={e=>setEndTurn(e.target.checked)}/> {t("行动后交棒")}</label>}
               </>}
-              {((mine && !speaking) || (active && !active.human && !automatic)) && <footer>
-                {mine && !clock && <button className="line" disabled={busy} onClick={()=>send('pass')}>{t("结束回合")}</button>}
+              {((mine && !speaking) || (active && !active.human && !automatic && !friends)) && <footer>
+                {mine && !clock && <button className="line" disabled={busy || !!(friends && offline)} onClick={()=>send('pass')}>{t("结束回合")}</button>}
                 <button className="gold" disabled={busy || (mine && !intent.trim())} onClick={()=>send('turn')}>
                   {busy?t("正在推演…"):mine?t("执行行动"):t("推进 AI 回合")}
                 </button>

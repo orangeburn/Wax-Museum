@@ -21,7 +21,9 @@ const MODE_OPTIONS: Array<{ value: StoryGameMode; label: string; hint: string }>
 ];
 
   const [available,setAvailable]=useState(false);
-  const [online,setOnline]=useState(false);
+  const [mode,setMode]=useState<'solo'|'server'|'friends'>('solo');
+  const online=mode==='server';
+  const friends=mode==='friends';
   useEffect(()=>{
     if (classic) return;
     function clearKeyError() { if (hasClientLlmApiKey()) setError(''); }
@@ -40,7 +42,7 @@ const MODE_OPTIONS: Array<{ value: StoryGameMode; label: string; hint: string }>
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
   const [roundCount, setRoundCount] = useState(8);
-  const timed=!classic && !online && storyGameMode!=='versus';
+  const timed=!classic && mode==='solo' && storyGameMode!=='versus';
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -57,8 +59,8 @@ const MODE_OPTIONS: Array<{ value: StoryGameMode; label: string; hint: string }>
           throw new Error(t("请先在右上角填写 API Key。"));
         }
         const start=online?roomRequest:soloGame;
-        const room = await start('',{prompt,storyGameMode,playerCount,roundCount});
-        navigate((online?'/room/':'/play/')+room.id);
+        const room = await start(friends?'p2p-':'',{prompt,storyGameMode,playerCount,roundCount});
+        navigate((online||friends?'/room/':'/play/')+room.id);
       } catch (e) { setError((e as Error).message); }
       finally { setBusy(false); }
       return;
@@ -73,7 +75,8 @@ const MODE_OPTIONS: Array<{ value: StoryGameMode; label: string; hint: string }>
         <div className="caption">{classic?t("旧版单机 · 潜艇规则"):t("蜡像馆　/　新故事")}</div>
         <h1>{t("设定你的故事。")}</h1>
         <fieldset disabled={busy}>
-          {available && <label className="online"><input type="checkbox" checked={online} onChange={e=>setOnline(e.target.checked)}/> {t("联机游戏 · 使用服务器模型")}</label>}
+          {!classic && <label className="online"><input type="checkbox" checked={friends} onChange={e=>setMode(e.target.checked?'friends':'solo')}/> {t("好友联机 · 我来当房主")}</label>}
+          {available && <label className="online"><input type="checkbox" checked={online} onChange={e=>setMode(e.target.checked?'server':'solo')}/> {t("联机游戏 · 使用服务器模型")}</label>}
           <label htmlFor="premise">{t("故事背景")}</label>
           <textarea id="premise" maxLength={4000} rows={3} value={backgroundPrompt}
             onChange={(event: ChangeEvent<HTMLTextAreaElement>) => setBackgroundPrompt(event.target.value)}
@@ -123,7 +126,7 @@ const MODE_OPTIONS: Array<{ value: StoryGameMode; label: string; hint: string }>
 
         </fieldset>
         <footer>
-          <small>{classic?t("使用浏览器存档，沿用潜艇地图与任务。"):online?t("生成后进入房间选角，空位由 AI 扮演。生成可能需要几分钟，请保持此页打开。"):t("使用自己的 API 生成故事。选一个角色，其他角色由 AI 扮演。进度自动保存在此浏览器。")}</small>
+          <small>{classic?t("使用浏览器存档，沿用潜艇地图与任务。"):friends?t("使用你的 API 驱动全局，空位由 AI 补齐。请保持房间页面打开，进度保存在此浏览器。"):online?t("生成后进入房间选角，空位由 AI 扮演。生成可能需要几分钟，请保持此页打开。"):t("使用自己的 API 生成故事。选一个角色，其他角色由 AI 扮演。进度自动保存在此浏览器。")}</small>
           <button type="submit" className="gold" disabled={busy || !backgroundPrompt.trim()}>
             {busy?t("正在编写故事…"):t("生成剧本")}
           </button>

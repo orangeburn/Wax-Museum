@@ -35,7 +35,7 @@ export interface RoomView {
   current?: string;
   danger?: number;
   cast: Array<{id: string; name: string; identity: string; human: boolean; out: boolean;
-    initiative?: number; ap?: number; stats?: Stats; trait?: string}>;
+    nickname?: string; initiative?: number; ap?: number; stats?: Stats; trait?: string}>;
   me?: {
     id: string;
     secret: string;

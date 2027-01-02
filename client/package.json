@@ -12,6 +12,7 @@
     "@heroui/theme": "^2.4.26",
     "@tailwindcss/vite": "^4.2.4",
     "@wax-museum/shared": "*",
+    "peerjs": "^1.5.5",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-router-dom": "^7.4.0",
